@@ -4,6 +4,7 @@ import java.util.List;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface AdminSeatMapper {
@@ -21,5 +22,15 @@ public interface AdminSeatMapper {
     int createSnapshot(
             @Param("screeningId") long screeningId,
             @Param("hallId") long hallId,
+            @Param("basePrice") int basePrice);
+
+    @Update("""
+            UPDATE screening_seat
+               SET price = #{basePrice} + IF(row_no <= 2, 600, 0)
+             WHERE screening_id = #{screeningId}
+               AND status = 'AVAILABLE'
+            """)
+    int repriceAvailableSeats(
+            @Param("screeningId") long screeningId,
             @Param("basePrice") int basePrice);
 }

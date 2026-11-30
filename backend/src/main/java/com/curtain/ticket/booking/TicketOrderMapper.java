@@ -28,6 +28,14 @@ public interface TicketOrderMapper extends BaseMapper<TicketOrder> {
 
     @Update("""
             UPDATE ticket_order
+               SET status = 'USED'
+             WHERE id = #{orderId}
+               AND status = 'TICKET_ISSUED'
+            """)
+    int markUsed(@Param("orderId") long orderId);
+
+    @Update("""
+            UPDATE ticket_order
                SET status = 'CLOSED', closed_at = #{closedAt}
              WHERE id = #{orderId}
                AND status = 'PENDING_PAYMENT'

@@ -182,11 +182,16 @@ onMounted(load)
 <template>
   <div class="account-view page page-top">
     <section v-if="!auth.isLoggedIn" class="account-guest">
-      <span class="account-guest-icon"><TicketIcon :size="28" /></span>
-      <span class="section-kicker">YOUR TICKET POCKET</span>
-      <h1>登录后查看你的票夹</h1>
-      <p>订单、票券和取票码都会放在这里，随时可以回到影院。</p>
-      <button class="btn btn-primary" @click="ui.openLogin()">登录 / 注册</button>
+      <div class="account-guest-head">
+        <span class="account-guest-avatar"><TicketIcon :size="27" /></span>
+        <div><h1>登录幕间</h1><p>查看订单、票券和专属优惠</p></div>
+        <button class="account-guest-login" @click="ui.openLogin()">立即登录</button>
+      </div>
+      <div class="account-guest-list">
+        <div><strong>我的电影票</strong><span>查看已购电影票</span></div>
+        <div><strong>优惠券</strong><span>领取影院专享优惠</span></div>
+        <div><strong>观影记录</strong><span>回顾看过的电影</span></div>
+      </div>
     </section>
 
     <template v-else>
@@ -194,16 +199,14 @@ onMounted(load)
         <div class="profile-block">
           <span class="profile-avatar">{{ auth.user?.nickname.slice(0, 1) }}</span>
           <div>
-            <span class="section-kicker">MY CURTAIN</span>
             <h1>{{ auth.user?.nickname }}</h1>
-            <p>{{ auth.user?.phone }} · {{ auth.user?.roles.join(' / ') }}</p>
+            <p>{{ auth.user?.phone }}</p>
           </div>
         </div>
         <div class="profile-stats">
           <div><strong>{{ tickets.length }}</strong><span>张票券</span></div>
           <div><strong>{{ orders.length }}</strong><span>笔订单</span></div>
-          <div><strong>{{ money(paidTotal) }}</strong><span>累计观影</span></div>
-          <div><strong>{{ coupons.filter((coupon) => coupon.status === 'AVAILABLE').length }}</strong><span>张优惠券</span></div>
+          <div><strong>{{ money(paidTotal) }}</strong><span>累计消费</span></div>
         </div>
       </header>
 

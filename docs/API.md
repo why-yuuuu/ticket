@@ -31,12 +31,14 @@
 
 ```json
 {
-  "phone": "13800000001",
-  "password": "你的本地密码"
+  "phone": "13900000000",
+  "password": "注册时设置的密码"
 }
 ```
 
-`/auth/demo-login` 只在 `DEMO_LOGIN_ENABLED=true` 时开放，请求只需传固定演示手机号：
+普通账号使用 `/auth/register` 注册，`USER` 角色在注册事务中写入；之后用注册时设置的密码登录。上面的手机号只是格式示例，不是仓库内置账号。
+
+`/auth/demo-login` 只在 `DEMO_LOGIN_ENABLED=true` 时开放，供本机快捷入口使用，请求只需传固定演示手机号：
 
 ```json
 {
@@ -44,7 +46,7 @@
 }
 ```
 
-当前只接受 `13800000001`（观众）和 `13800000002`（影院运营）。接口不读取或校验演示密码，也不保存任何可直接使用的公开密码。自行注册的账号会持久化 `USER` 角色。
+当前只接受 `13800000001`（观众演示）和 `13800000002`（运营演示）。接口不读取或校验演示密码，也不保存任何可直接使用的公开密码。
 
 `/auth/capabilities` 返回：
 
@@ -62,6 +64,9 @@
 | --- | --- | --- | --- |
 | GET | `/movies?status=SHOWING` | 匿名 | 热映/即将上映/已下映 |
 | GET | `/movies/{id}` | 匿名 | 影片详情 |
+| POST | `/admin/movies` | CINEMA_ADMIN | 新增影片资料 |
+| PUT | `/admin/movies/{id}` | CINEMA_ADMIN | 编辑影片资料 |
+| POST | `/admin/movies/{id}/status` | CINEMA_ADMIN | 上架、下架或设为即将上映 |
 | GET | `/cinemas?cityCode=&lat=&lng=` | 匿名 | 影院列表与距离 |
 | GET | `/cinemas/{id}` | 匿名 | 影院详情与影厅 |
 | GET | `/screenings?movieId=&cinemaId=&date=` | 匿名 | 场次查询 |
@@ -69,6 +74,8 @@
 | GET | `/screenings/{id}/seats` | 匿名 | 座位图快照 |
 
 `date` 使用 `YYYY-MM-DD`。当天只返回尚未开场的 `ON_SALE` 场次。
+
+影片目录由影院共享，但三个 `/admin/movies/**` 写接口还要求运营账号至少绑定一家影院；只有 `CINEMA_ADMIN` 角色却没有 `cinema_admin` 映射时返回 `403 CINEMA_SCOPE_DENIED`。下架影片不影响历史场次，但不能创建或编辑成新排片。
 
 ## 4. 锁座
 
@@ -226,15 +233,22 @@ AVAILABLE -> LOCKED -> USED
 | GET | `/admin/my-cinemas` | 影院运营 | 当前账号可访问的影院 |
 | GET | `/admin/cinemas/{id}/dashboard` | CINEMA_ADMIN | 票房与上座率 |
 | GET | `/admin/cinemas/{id}/orders?date=&status=&q=` | CINEMA_ADMIN | 按日期、状态、订单号或手机号筛选订单 |
+| GET | `/admin/cinemas/{id}/orders/{orderNo}` | CINEMA_ADMIN | 查看本影院订单详情 |
 | GET | `/admin/cinemas/{id}/screenings?date=` | CINEMA_ADMIN | 场次、上座率与停售状态 |
 | POST | `/admin/cinemas/{id}/screenings` | CINEMA_ADMIN | 新增场次并生成座位快照 |
+| PUT | `/admin/cinemas/{id}/screenings/{screeningId}` | CINEMA_ADMIN | 编辑未售票场次、重算散场与可售座位价格 |
 | POST | `/admin/cinemas/{id}/screenings/{screeningId}/close` | CINEMA_ADMIN | 停售无售出座位的场次 |
 | GET | `/admin/cinemas/{id}/halls` | CINEMA_ADMIN | 可用影厅与座位规模 |
+| POST | `/admin/cinemas/{id}/halls` | CINEMA_ADMIN | 新增影厅并生成座位模板 |
+| PUT | `/admin/cinemas/{id}/halls/{hallId}` | CINEMA_ADMIN | 修改影厅资料；已有座位快照后禁止改行列规模 |
 | GET | `/admin/cinemas/{id}/checkins` | CINEMA_ADMIN | 最近 100 条核销流水 |
 | GET | `/admin/cinemas/{id}/coupons` | CINEMA_ADMIN | 本影院券模板与剩余库存 |
 | POST | `/admin/cinemas/{id}/coupons` | CINEMA_ADMIN | 发布优惠券 |
+| GET | `/admin/cinemas/{id}/reviews?movieId=` | CINEMA_ADMIN | 查看本影院点评，可按影片筛选 |
+| POST | `/admin/cinemas/{id}/reviews/{reviewId}/status` | CINEMA_ADMIN | 隐藏或恢复违规点评 |
+| GET | `/admin/cinemas/{id}/statistics?from=&to=` | CINEMA_ADMIN | 区间票房、影片贡献与影厅上座率 |
 
-`dashboard` 返回 `screeningCount`、`soldSeatCount`、`revenueAmount` 和 `metrics`（待核销、待支付、上座率）。`revenueAmount` 按该影院当日场次下已支付订单的实付金额汇总，优惠订单不会按座位原价高估票房。影院运营必须存在 `cinema_admin` 映射，服务端按映射限制可访问影院。越权返回 `403 CINEMA_SCOPE_DENIED`。
+`dashboard` 返回 `screeningCount`、`soldSeatCount`、`revenueAmount` 和 `metrics`（待核销、待支付、超时待支付、上座率）。`revenueAmount` 按该影院当日场次下已支付订单的实付金额汇总，优惠订单不会按座位原价高估票房。影院运营必须存在 `cinema_admin` 映射，服务端按映射限制可访问影院。越权返回 `403 CINEMA_SCOPE_DENIED`。
 
 新增场次请求：
 
@@ -251,7 +265,7 @@ AVAILABLE -> LOCKED -> USED
 
 服务端按影片时长自动计算 `endsAt`，拒绝开场时间早于当前时刻、影片或影厅不属于当前影院，以及同一影厅时间重叠。创建成功后从 `hall_seat` 模板复制该场次的 `screening_seat` 快照，初始状态为 `AVAILABLE`。同一影厅冲突返回 `409 HALL_TIME_CONFLICT`。
 
-停售只允许没有已售座位的场次；存在售出座位时返回 `409 SCREENING_HAS_SOLD_SEATS`。当前没有修改已开售场次时间/票价、退款或影厅座位模板编辑。
+停售只允许没有已售座位的场次；存在售出座位时返回 `409 SCREENING_HAS_SOLD_SEATS`。当前没有修改已售票场次关键信息、退款或座位禁用编辑。
 
 发券请求金额单位仍为分：
 
@@ -268,7 +282,26 @@ AVAILABLE -> LOCKED -> USED
 
 发券与查询券列表都会校验 `CINEMA_ADMIN` 角色和该影院的 `cinema_admin` 范围。
 
-排片管理当前覆盖新增、查询和停售；编辑已开售场次与退款状态机仍在路线图中。
+场次编辑只允许未产生售出座位的 `ON_SALE` 场次，已售票场次返回 `409 SCREENING_ALREADY_STARTED`，已停售场次返回 `409 SCREENING_NOT_EDITABLE`。下架影片不能创建或编辑成新排片，但不影响历史场次。退款状态机仍在路线图中。
+
+订单详情接口会再次校验订单所属场次的影院归属，跨影院订单号返回 `403 CINEMA_SCOPE_DENIED`。
+
+## 8.1 按订单核销
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| POST | `/checkins/order` | 影院运营 | 核销该订单全部待使用票券 |
+
+请求：
+
+```json
+{
+  "orderNo": "T261201193000ABCD1234",
+  "cinemaId": 1
+}
+```
+
+服务端先校验运营账号的影院范围，再确认订单内仍有 `ISSUED` 票券，并逐张确认票券所属场次属于该影院。多张票券逐张使用 `status = 'ISSUED'` 条件更新，并为每张票写入核销流水；任一票已使用会使整笔事务失败。没有待核销票券返回 `409 TICKETS_NOT_CHECKINNABLE`。
 
 ## 9. 推荐预留
 
@@ -300,8 +333,8 @@ AVAILABLE -> LOCKED -> USED
 ## 10. 尚未实现
 
 - 座位变化 WebSocket 推送。
-- 已开售场次修改时间/票价，以及停售后的自动退款。
-- 影厅座位模板和禁用座位的前端编辑。
+- 已售票场次修改时间/票价，以及停售后的自动退款。
+- 座位模板中的禁用座位编辑。
 - 退款、真实支付、消息队列和短信通知。
 - 优惠券转赠、叠加、退款返券。
 - 点评点赞、回复、举报与图片上传。

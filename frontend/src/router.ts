@@ -15,16 +15,19 @@ const router = createRouter({
       path: '/movies/:id',
       name: 'movie',
       component: () => import('./views/MovieView.vue'),
+      meta: { top: true },
     },
     {
       path: '/booking/:screeningId',
       name: 'booking',
       component: () => import('./views/BookingView.vue'),
+      meta: { top: true },
     },
     {
       path: '/account',
       name: 'account',
       component: () => import('./views/AccountView.vue'),
+      meta: { top: true },
     },
     {
       path: '/ops',
@@ -35,6 +38,7 @@ const router = createRouter({
       path: '/reviews',
       name: 'reviews',
       component: () => import('./views/ReviewsView.vue'),
+      meta: { top: true },
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

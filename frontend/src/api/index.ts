@@ -3,7 +3,9 @@ import type {
   AdminOrder,
   AdminCheckin,
   AdminHall,
+  AdminReview,
   AdminScreening,
+  AdminStatistics,
   AuthCapabilities,
   AuthResult,
   CheckinResult,
@@ -27,6 +29,26 @@ import type {
   User,
 } from './types'
 
+interface MoviePayload {
+  title: string
+  originalTitle: string
+  posterUrl?: string
+  backdropUrl?: string
+  synopsis: string
+  durationMinutes: number
+  releaseDate?: string
+  genre?: string
+  director?: string
+  cast?: string
+}
+
+interface HallPayload {
+  name: string
+  seatRows: number
+  seatColumns: number
+  screenType?: string
+}
+
 export const api = {
   async login(phone: string, password: string) {
     return (await http.post<AuthResult>('/auth/login', { phone, password })).data
@@ -48,6 +70,18 @@ export const api = {
   },
   async movie(id: number | string) {
     return (await http.get<Movie>(`/movies/${id}`)).data
+  },
+  async adminMovies() {
+    return (await http.get<Movie[]>('/movies')).data
+  },
+  async createMovie(payload: MoviePayload) {
+    return (await http.post<Movie>('/admin/movies', payload)).data
+  },
+  async updateMovie(id: number, payload: MoviePayload) {
+    return (await http.put<Movie>(`/admin/movies/${id}`, payload)).data
+  },
+  async updateMovieStatus(id: number, status: string) {
+    return (await http.post<Movie>(`/admin/movies/${id}/status`, { status })).data
   },
   async cinemas() {
     return (await http.get<Cinema[]>('/cinemas', { params: { cityCode: '310000' } })).data
@@ -139,6 +173,11 @@ export const api = {
       await http.get<AdminOrder[]>(`/admin/cinemas/${cinemaId}/orders`, { params })
     ).data
   },
+  async adminOrder(cinemaId: number, orderNo: string) {
+    return (
+      await http.get<AdminOrder>(`/admin/cinemas/${cinemaId}/orders/${orderNo}`)
+    ).data
+  },
   async adminScreenings(cinemaId: number, date?: string) {
     return (
       await http.get<AdminScreening[]>(`/admin/cinemas/${cinemaId}/screenings`, { params: { date } })
@@ -159,8 +198,52 @@ export const api = {
   async closeScreening(cinemaId: number, screeningId: number) {
     await http.post(`/admin/cinemas/${cinemaId}/screenings/${screeningId}/close`)
   },
+  async updateScreening(
+    cinemaId: number,
+    screeningId: number,
+    payload: {
+      movieId: number
+      hallId: number
+      startsAt: string
+      basePrice: number
+      language?: string
+      format?: string
+    },
+  ) {
+    return (
+      await http.put<AdminScreening>(
+        `/admin/cinemas/${cinemaId}/screenings/${screeningId}`,
+        payload,
+      )
+    ).data
+  },
   async adminHalls(cinemaId: number) {
     return (await http.get<AdminHall[]>(`/admin/cinemas/${cinemaId}/halls`)).data
+  },
+  async createHall(cinemaId: number, payload: HallPayload) {
+    return (await http.post<AdminHall>(`/admin/cinemas/${cinemaId}/halls`, payload)).data
+  },
+  async updateHall(cinemaId: number, hallId: number, payload: HallPayload) {
+    return (
+      await http.put<AdminHall>(`/admin/cinemas/${cinemaId}/halls/${hallId}`, payload)
+    ).data
+  },
+  async adminReviews(cinemaId: number, movieId?: number) {
+    return (
+      await http.get<AdminReview[]>(`/admin/cinemas/${cinemaId}/reviews`, {
+        params: { movieId },
+      })
+    ).data
+  },
+  async updateReviewStatus(cinemaId: number, reviewId: number, status: string) {
+    await http.post(`/admin/cinemas/${cinemaId}/reviews/${reviewId}/status`, { status })
+  },
+  async adminStatistics(cinemaId: number, from: string, to: string) {
+    return (
+      await http.get<AdminStatistics>(`/admin/cinemas/${cinemaId}/statistics`, {
+        params: { from, to },
+      })
+    ).data
   },
   async adminCheckins(cinemaId: number) {
     return (await http.get<AdminCheckin[]>(`/admin/cinemas/${cinemaId}/checkins`)).data
@@ -186,6 +269,11 @@ export const api = {
   async checkin(pickupCode: string, cinemaId: number) {
     return (
       await http.post<CheckinResult>('/checkins', { pickupCode, cinemaId })
+    ).data
+  },
+  async checkinOrder(orderNo: string, cinemaId: number) {
+    return (
+      await http.post<CheckinResult>('/checkins/order', { orderNo, cinemaId })
     ).data
   },
 }

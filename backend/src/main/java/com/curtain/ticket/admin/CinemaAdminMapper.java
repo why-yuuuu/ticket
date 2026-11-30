@@ -3,11 +3,21 @@ package com.curtain.ticket.admin;
 import com.curtain.ticket.catalog.Cinema;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface CinemaAdminMapper {
+
+    @Select("""
+            SELECT COUNT(*)
+              FROM cinema_admin
+             WHERE user_id = #{userId}
+            """)
+    Integer countForUser(@Param("userId") long userId);
 
     @Select("""
             SELECT COUNT(*)
@@ -55,5 +65,71 @@ public interface CinemaAdminMapper {
              LIMIT 100
             """)
     List<AdminCheckinRow> findCheckins(@Param("cinemaId") long cinemaId);
+
+    @Insert("""
+            INSERT INTO hall (cinema_id, name, seat_rows, seat_columns, screen_type)
+            VALUES (#{cinemaId}, #{name}, #{seatRows}, #{seatColumns}, #{screenType})
+            """)
+    int insertHall(
+            @Param("cinemaId") long cinemaId,
+            @Param("name") String name,
+            @Param("seatRows") int seatRows,
+            @Param("seatColumns") int seatColumns,
+            @Param("screenType") String screenType);
+
+    @Insert("""
+            INSERT INTO hall_seat (hall_id, row_no, column_no, seat_label, seat_type, enabled)
+            SELECT #{hallId}, rows_generated.n, columns_generated.n,
+                   CONCAT(CHAR(64 + rows_generated.n), columns_generated.n),
+                   CASE WHEN rows_generated.n <= 2 THEN 'PREMIUM' ELSE 'NORMAL' END,
+                   TRUE
+              FROM (
+                    WITH RECURSIVE row_numbers AS (
+                        SELECT 1 AS n
+                        UNION ALL
+                        SELECT n + 1 FROM row_numbers WHERE n < #{seatRows}
+                    )
+                    SELECT n FROM row_numbers
+              ) rows_generated
+              CROSS JOIN (
+                    WITH RECURSIVE column_numbers AS (
+                        SELECT 1 AS n
+                        UNION ALL
+                        SELECT n + 1 FROM column_numbers WHERE n < #{seatColumns}
+                    )
+                    SELECT n FROM column_numbers
+              ) columns_generated
+            """)
+    int insertHallSeats(
+            @Param("hallId") long hallId,
+            @Param("seatRows") int seatRows,
+            @Param("seatColumns") int seatColumns);
+
+    @Update("""
+            UPDATE hall
+               SET name = #{name}, seat_rows = #{seatRows},
+                   seat_columns = #{seatColumns}, screen_type = #{screenType}
+             WHERE id = #{hallId}
+            """)
+    int updateHall(
+            @Param("hallId") long hallId,
+            @Param("name") String name,
+            @Param("seatRows") int seatRows,
+            @Param("seatColumns") int seatColumns,
+            @Param("screenType") String screenType);
+
+    @Delete("DELETE FROM hall_seat WHERE hall_id = #{hallId}")
+    int deleteHallSeats(@Param("hallId") long hallId);
+
+    @Select("SELECT COUNT(*) FROM hall_seat WHERE hall_id = #{hallId} AND enabled = TRUE")
+    long countHallSeats(@Param("hallId") long hallId);
+
+    @Select("""
+            SELECT COUNT(*)
+              FROM screening_seat ss
+              JOIN screening s ON s.id = ss.screening_id
+             WHERE s.hall_id = #{hallId}
+            """)
+    long countHallSnapshots(@Param("hallId") long hallId);
 }
 

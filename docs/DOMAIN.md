@@ -66,7 +66,8 @@ erDiagram
 - `id`、`title`、`original_title`
 - `poster_url`、`backdrop_url`、`synopsis`
 - `duration_minutes`、`release_date`、`rating`
-- `status`：COMING_SOON / SHOWING / ENDED
+- `genre`、`director`、`cast_members`
+- `status`：UPCOMING / SHOWING / OFFLINE
 
 `cinema`
 
@@ -221,6 +222,8 @@ erDiagram
 4. 写入 `screening` 后，从 `hall_seat` 模板生成 `screening_seat` 快照。
 5. 停售前检查该场次没有 `SOLD` 座位；当前版本不自动退款。
 
+影片目录由多影院共享，不归属于某一家影院；运营仍必须至少绑定一家影院才能新增、编辑或上下架影片，未绑定影院的运营账号返回 `403 CINEMA_SCOPE_DENIED`。下架影片不能创建新场次，但不影响历史排片与订单。
+
 同一张券可以随历史取消订单保留引用，再由新订单复用；真正的单次使用由 `coupon_claim.status` 条件更新保证，而不是订单表唯一索引。
 
 ### 点评
@@ -232,7 +235,7 @@ erDiagram
 
 ### 检票
 
-`UPDATE ticket SET status = 'USED' WHERE id = ? AND status = 'ISSUED'` 受影响行数为 1 才记录核销成功。
+单票核销使用 `UPDATE ticket SET status = 'USED' WHERE id = ? AND status = 'ISSUED'`，受影响行数为 1 才记录核销成功。运营端的整单核销只是将订单内仍为 `ISSUED` 的票券放到同一事务里逐张执行相同条件更新；任何一票失败都会整体回滚，不会留下部分票已核销、部分未核销的状态。订单详情与整单核销均先校验影院的 `cinema_admin` 映射和订单所属影院。
 
 ### 影院数据范围
 
@@ -241,6 +244,7 @@ erDiagram
 - `user_role` 决定账号是观众还是影院运营。
 - `cinema_admin` 决定影院运营账号能访问哪些影院。
 - 控制器使用方法级角色校验，服务层再次校验影院归属。
+- 共享影片目录的维护接口除角色校验外，还要求当前运营账号至少存在一条 `cinema_admin` 映射。
 
 这样避免把 `cinema_id` 直接写进用户表，也支持一个运营账号管理多家影院。
 
@@ -255,7 +259,7 @@ erDiagram
 ## 6. 当前未实现
 
 - 已开售场次修改时间/票价，以及停售后的自动退款。
-- 影厅座位模板和禁用座位的前端编辑。
+- 座位模板中的禁用座位维护；已有场次座位快照时禁止改影厅行列规模。
 - WebSocket 座位变化广播。
 - 退款和真实第三方支付。
 - 推荐日志写入。表已预留，当前规则接口尚未落日志。

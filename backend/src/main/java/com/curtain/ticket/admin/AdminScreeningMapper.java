@@ -38,4 +38,13 @@ public interface AdminScreeningMapper {
             @Param("startsAt") LocalDateTime startsAt,
             @Param("endsAt") LocalDateTime endsAt,
             @Param("excludeId") Long excludeId);
+
+    @Select("""
+            SELECT COUNT(*)
+              FROM screening
+             WHERE hall_id = #{hallId}
+               AND status <> 'CLOSED'
+               AND starts_at > CURRENT_TIMESTAMP
+            """)
+    long countUpcomingByHall(@Param("hallId") long hallId);
 }

@@ -5,7 +5,6 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowLeft,
   ChevronRight,
-  Clock3,
   MapPin,
   Star,
   TicketCheck,
@@ -114,37 +113,48 @@ watch(selectedDate, loadScreenings)
         <div class="movie-detail-bg">
           <img :src="movie.backdropUrl || movie.posterUrl" alt="" aria-hidden="true" />
         </div>
-        <div class="page movie-detail-inner">
-          <button class="btn btn-ghost btn-sm back-button" @click="router.back()">
-            <ArrowLeft :size="16" />
-            返回
-          </button>
-          <div class="movie-poster-large">
-            <img :src="movie.posterUrl" :alt="movie.title" />
-          </div>
-          <div class="movie-detail-copy">
-            <div class="eyebrow">NOW SHOWING · 热映中</div>
-            <h1>{{ movie.title }}</h1>
-            <p class="detail-original">{{ movie.originalTitle }}</p>
-            <div class="detail-facts">
-              <span class="detail-score"><Star :size="15" fill="currentColor" /> {{ movie.rating }}</span>
-              <span><Clock3 :size="15" /> {{ minutes(movie.durationMinutes) }}</span>
-              <span>{{ movie.releaseDate }}</span>
-            </div>
-            <p class="detail-synopsis">{{ movie.synopsis }}</p>
-            <a href="#screenings" class="btn btn-primary">
-              <TicketCheck :size="17" />
-              查看场次
-            </a>
-            <RouterLink :to="`/reviews?movieId=${movie.id}`" class="btn btn-ghost">
-              <Star :size="16" />
-              观众口碑
+        <div class="page mini-detail-inner">
+          <header class="mini-detail-nav">
+            <button aria-label="返回" @click="router.back()"><ArrowLeft :size="19" /></button>
+            <strong>{{ movie.title }}</strong>
+            <RouterLink :to="`/reviews?movieId=${movie.id}`" aria-label="查看影评">
+              <Star :size="18" />
             </RouterLink>
+          </header>
+          <div class="mini-detail-card">
+            <div class="mini-detail-poster">
+              <img :src="movie.posterUrl" :alt="movie.title" />
+            </div>
+            <div class="mini-detail-copy">
+              <h1>{{ movie.title }}</h1>
+              <p class="detail-original">{{ movie.originalTitle }}</p>
+              <div class="detail-facts">
+                <span class="detail-score">{{ movie.rating || '暂无' }}</span>
+                <span>{{ minutes(movie.durationMinutes) }}</span>
+                <span>{{ movie.releaseDate?.slice(0, 4) }}</span>
+              </div>
+              <div v-if="movie.genres?.length" class="movie-genres">
+                <span v-for="genre in movie.genres" :key="genre">{{ genre }}</span>
+              </div>
+              <div v-if="movie.director || movie.castMembers" class="movie-credits">
+                <span v-if="movie.director">导演 {{ movie.director }}</span>
+                <span v-if="movie.castMembers">主演 {{ movie.castMembers }}</span>
+              </div>
+            </div>
           </div>
+          <div class="mini-detail-synopsis">
+            <div><strong>剧情简介</strong><span>ABOUT THE FILM</span></div>
+            <p>{{ movie.synopsis }}</p>
+          </div>
+          <a href="#screenings" class="mini-detail-cta">
+            <TicketCheck :size="17" />
+            选择影院与场次
+            <ChevronRight :size="16" />
+          </a>
         </div>
       </section>
 
-      <section id="screenings" class="page section schedule-section mini-schedule-section">
+      <section id="screenings" class="page schedule-section mini-schedule-section">
         <div class="schedule-head">
           <div>
             <span class="section-kicker">CHOOSE A SHOW</span>
@@ -166,8 +176,8 @@ watch(selectedDate, loadScreenings)
           </button>
         </div>
 
-        <div class="schedule-filter">
-          <MapPin :size="16" />
+        <div class="schedule-filter mini-schedule-filter">
+          <span><MapPin :size="14" /> 上海</span>
           <button :class="{ active: selectedCinema === 'all' }" @click="selectedCinema = 'all'">
             全部影院
           </button>
@@ -189,27 +199,27 @@ watch(selectedDate, loadScreenings)
           <h3>这一天还没有可售场次</h3>
           <p>这一天已没有可售场次，换一个日期或影院试试。</p>
         </div>
-        <div v-else class="cinema-schedule-list">
+        <div v-else class="cinema-schedule-list mini-cinema-schedule-list">
           <article
             v-for="group in grouped.filter((g) => selectedCinema === 'all' || g.cinema?.id === selectedCinema)"
             :key="group.cinema?.id"
             class="cinema-schedule"
           >
-            <div class="cinema-schedule-info">
-              <h3>{{ group.cinema?.name }}</h3>
-              <p><MapPin :size="14" /> {{ group.cinema?.address }}</p>
-              <span>共 {{ group.screenings.length }} 场</span>
-            </div>
-            <div class="showtime-grid">
+            <header class="mini-schedule-cinema">
+              <div><strong>{{ group.cinema?.name.replace('幕间影城 · ', '') }}</strong><span>{{ group.cinema?.address }}</span></div>
+              <span>{{ group.screenings.length }} 场</span>
+            </header>
+            <div class="mini-showtime-list">
               <button
                 v-for="screening in group.screenings"
                 :key="screening.id"
-                class="showtime-button"
+                class="mini-showtime-row"
                 @click="choose(screening)"
               >
-                <strong>{{ time(screening.startsAt) }}</strong>
-                <span>{{ screening.format }} · {{ screening.language }}</span>
-                <span class="showtime-price">¥{{ (screening.basePrice / 100).toFixed(0) }} 起</span>
+                <div><strong>{{ time(screening.startsAt) }}</strong><span>{{ screening.format }} · {{ screening.language }}</span></div>
+                <div class="mini-showtime-end"><span>{{ time(screening.endsAt) }} 散场</span></div>
+                <div class="mini-showtime-price"><strong>¥{{ (screening.basePrice / 100).toFixed(0) }}</strong><span>起</span></div>
+                <span class="mini-showtime-buy">购票</span>
               </button>
             </div>
           </article>

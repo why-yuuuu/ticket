@@ -1,18 +1,12 @@
-// Requires a running backend plus operator credentials:
-//   $env:OPS_PHONE = "<local operator phone>"
-//   $env:OPS_PASSWORD = (local operator password)
+// Requires a backend started with .\scripts\run-backend.ps1 -Demo:
 //   $env:CINEMA_ID = "1"
 //   node scripts/verify-coupon-concurrency.mjs
 
 const baseUrl = (process.env.API_BASE_URL || 'http://localhost:8080/api/v1').replace(/\/$/, '');
-const opsPhone = process.env.OPS_PHONE;
-const opsPassword = process.env.OPS_PASSWORD;
+const demoAdminPhone = '13800000002';
 const cinemaId = Number(process.env.CINEMA_ID || 1);
 const stock = Number(process.env.COUPON_STOCK || 5);
 
-if (!opsPhone || !opsPassword) {
-  throw new Error('Set OPS_PHONE and OPS_PASSWORD to a local CINEMA_ADMIN account.');
-}
 if (!Number.isInteger(stock) || stock < 2) {
   throw new Error('COUPON_STOCK must be an integer of at least 2.');
 }
@@ -48,9 +42,9 @@ function assert(condition, message) {
   }
 }
 
-const login = await request('/auth/login', {
+const login = await request('/auth/demo-login', {
   method: 'POST',
-  body: JSON.stringify({ phone: opsPhone, password: opsPassword }),
+  body: JSON.stringify({ phone: demoAdminPhone }),
 });
 assert(login.status === 200, `Operator login failed: ${login.status} ${JSON.stringify(login.body)}`);
 assert(login.body.user.roles.includes('CINEMA_ADMIN'), 'The operator account lacks CINEMA_ADMIN.');

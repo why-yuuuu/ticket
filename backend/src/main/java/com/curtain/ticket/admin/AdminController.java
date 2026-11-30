@@ -12,9 +12,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.PutMapping;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 @RestController
 @RequestMapping("/api/v1/admin")
@@ -50,6 +55,12 @@ public class AdminController {
         return adminService.orders(cinemaId, date, status, query);
     }
 
+    @GetMapping("/cinemas/{cinemaId}/orders/{orderNo}")
+    public AdminService.AdminOrderView order(
+            @PathVariable long cinemaId, @PathVariable String orderNo) {
+        return adminService.order(cinemaId, orderNo);
+    }
+
     @GetMapping("/cinemas/{cinemaId}/screenings")
     public List<AdminService.ScreeningRow> screenings(
             @PathVariable long cinemaId,
@@ -72,14 +83,84 @@ public class AdminController {
         adminService.closeScreening(cinemaId, screeningId);
     }
 
+    @PutMapping("/cinemas/{cinemaId}/screenings/{screeningId}")
+    public AdminService.ScreeningRow updateScreening(
+            @PathVariable long cinemaId,
+            @PathVariable long screeningId,
+            @Valid @RequestBody CreateScreeningRequest request) {
+        return adminService.updateScreening(cinemaId, screeningId, request.movieId(),
+                request.hallId(), request.startsAt(), request.basePrice(),
+                request.language(), request.format());
+    }
+
     @GetMapping("/cinemas/{cinemaId}/halls")
     public List<AdminService.HallView> halls(@PathVariable long cinemaId) {
         return adminService.halls(cinemaId);
     }
 
+    @PostMapping("/cinemas/{cinemaId}/halls")
+    public AdminService.HallView createHall(
+            @PathVariable long cinemaId,
+            @Valid @RequestBody CreateHallRequest request) {
+        return adminService.createHall(cinemaId, request.name(), request.seatRows(),
+                request.seatColumns(), request.screenType());
+    }
+
+    @PutMapping("/cinemas/{cinemaId}/halls/{hallId}")
+    public AdminService.HallView updateHall(
+            @PathVariable long cinemaId,
+            @PathVariable long hallId,
+            @Valid @RequestBody CreateHallRequest request) {
+        return adminService.updateHall(cinemaId, hallId, request.name(), request.seatRows(),
+                request.seatColumns(), request.screenType());
+    }
+
     @GetMapping("/cinemas/{cinemaId}/checkins")
     public List<AdminService.CheckinView> checkins(@PathVariable long cinemaId) {
         return adminService.checkins(cinemaId);
+    }
+
+    @GetMapping("/cinemas/{cinemaId}/reviews")
+    public List<AdminService.ReviewModerationView> reviews(
+            @PathVariable long cinemaId,
+            @RequestParam(required = false) Long movieId) {
+        return movieId == null
+                ? adminService.reviews(cinemaId)
+                : adminService.reviews(cinemaId, movieId);
+    }
+
+    @PostMapping("/cinemas/{cinemaId}/reviews/{reviewId}/status")
+    public void updateReviewStatus(
+            @PathVariable long cinemaId,
+            @PathVariable long reviewId,
+            @Valid @RequestBody ReviewStatusRequest request) {
+        adminService.updateReviewStatus(cinemaId, reviewId, request.status());
+    }
+
+    @GetMapping("/cinemas/{cinemaId}/statistics")
+    public AdminService.StatisticsView statistics(
+            @PathVariable long cinemaId,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return adminService.statistics(cinemaId, from, to);
+    }
+
+    public record ReviewStatusRequest(@NotBlank(message = "点评状态不能为空") String status) {
+    }
+
+    public record CreateHallRequest(
+            @NotBlank(message = "请填写影厅名称")
+            @Size(max = 60, message = "影厅名称最多 60 个字符")
+            String name,
+            @Min(value = 1, message = "座位行数必须大于 0")
+            @Max(value = 30, message = "座位行数不能超过 30")
+            int seatRows,
+            @Min(value = 1, message = "座位列数必须大于 0")
+            @Max(value = 40, message = "座位列数不能超过 40")
+            int seatColumns,
+            String screenType) {
     }
 
     public record CreateScreeningRequest(

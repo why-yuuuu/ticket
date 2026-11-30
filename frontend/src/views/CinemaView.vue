@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { MapPin, Search, TicketCheck } from 'lucide-vue-next'
+import { ChevronRight, MapPin, Search, SlidersHorizontal, TicketCheck } from 'lucide-vue-next'
 import { api } from '../api'
 import { apiError } from '../api/http'
 import type { Cinema, Movie, Screening } from '../api/types'
@@ -17,6 +17,8 @@ const loading = ref(true)
 const error = ref('')
 const activeDate = ref(localDate(new Date()))
 const activeFilter = ref('')
+const allScreenings = ref<Screening[]>([])
+const loadingDay = ref(false)
 
 const today = new Date()
 const dates = Array.from({ length: 4 }, (_, index) => {
@@ -31,9 +33,17 @@ const dates = Array.from({ length: 4 }, (_, index) => {
 
 const filtered = computed(() => {
   const keyword = query.value.trim()
-  return cinemas.value.filter((cinema) =>
-    !keyword || cinema.name.includes(keyword) || cinema.address.includes(keyword),
-  )
+  return cinemas.value.filter((cinema) => {
+    const matchesKeyword =
+      !keyword || cinema.name.includes(keyword) || cinema.address.includes(keyword)
+    const items = allScreenings.value.filter((item) => item.cinemaId === cinema.id)
+    const matchesFilter =
+      !activeFilter.value
+      || (activeFilter.value === 'showing' && items.length > 0)
+      || (activeFilter.value === 'imax' && items.some((item) => item.format === 'IMAX'))
+      || (activeFilter.value === 'evening' && items.some((item) => item.startsAt.slice(11, 13) >= '18'))
+    return matchesKeyword && matchesFilter
+  })
 })
 const selected = computed(() =>
   filtered.value.find((cinema) => cinema.id === activeCinema.value) ?? filtered.value[0] ?? null,
@@ -44,6 +54,12 @@ const selectedScreenings = computed(() =>
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
 )
 const movieOf = (id: number) => movies.value.find((movie) => movie.id === id)
+const priceOf = (cinemaId: number) => {
+  const prices = allScreenings.value
+    .filter((item) => item.cinemaId === cinemaId)
+    .map((item) => item.basePrice)
+  return prices.length ? Math.min(...prices) : null
+}
 
 async function load() {
   loading.value = true
@@ -53,6 +69,7 @@ async function load() {
     cinemas.value = cinemaList
     movies.value = movieList
     activeCinema.value = cinemaList[0]?.id ?? null
+    allScreenings.value = await api.screenings({ date: activeDate.value }).catch(() => [])
     await loadScreenings()
   } catch (err) {
     error.value = apiError(err)
@@ -63,24 +80,38 @@ async function load() {
 
 async function loadScreenings() {
   if (!selected.value) return
+  loadingDay.value = true
   try {
-    screenings.value = await api.screenings({
-      cinemaId: selected.value.id,
-      date: activeDate.value,
-    })
+    const dayScreenings = await api.screenings({ date: activeDate.value })
+    allScreenings.value = dayScreenings
+    const cinemaScreenings = dayScreenings.filter(
+      (item) => item.cinemaId === selected.value?.id,
+    )
+    screenings.value = cinemaScreenings
   } catch {
     screenings.value = []
+    allScreenings.value = []
+  } finally {
+    loadingDay.value = false
   }
 }
 
 async function chooseCinema(cinema: Cinema) {
   activeCinema.value = cinema.id
-  await loadScreenings()
+  screenings.value = allScreenings.value.filter((item) => item.cinemaId === cinema.id)
 }
 
 function chooseFilter(keyword: string) {
-  activeFilter.value = keyword
-  query.value = keyword
+  activeFilter.value = activeFilter.value === keyword ? '' : keyword
+  query.value = ''
+  if (activeFilter.value && filtered.value[0]) {
+    chooseCinema(filtered.value[0])
+  }
+}
+
+function changeDate(value: string) {
+  activeDate.value = value
+  loadScreenings()
 }
 
 onMounted(load)
@@ -88,23 +119,18 @@ onMounted(load)
 
 <template>
   <div class="cinema-page">
-    <header class="mini-page-head">
-      <div>
-        <span class="mini-eyebrow">SHANGHAI · CINEMAS</span>
-        <h1>选影院</h1>
+    <div class="cinema-toolbar">
+      <button class="mini-city"><MapPin :size="14" /> 上海 <ChevronRight :size="13" /></button>
+      <div class="cinema-filter-links">
+        <button :class="{ active: !activeFilter }" @click="chooseFilter('')">全部</button>
+        <button :class="{ active: activeFilter === 'showing' }" @click="chooseFilter('showing')">今日有场</button>
+        <button :class="{ active: activeFilter === 'imax' }" @click="chooseFilter('imax')">IMAX</button>
+        <button :class="{ active: activeFilter === 'evening' }" @click="chooseFilter('evening')">晚间场</button>
       </div>
-      <span class="mini-city"><MapPin :size="14" /> 上海</span>
-    </header>
-
-    <div class="mini-filter-row">
-      <span>上海全城</span>
-      <button :class="{ active: !activeFilter }" @click="chooseFilter('')">全部影院</button>
-      <button :class="{ active: activeFilter === '静安' }" @click="chooseFilter('静安')">静安店</button>
-      <button :class="{ active: activeFilter === '徐汇' }" @click="chooseFilter('徐汇')">徐汇店</button>
-      <button :class="{ active: activeFilter === '陆家嘴' }" @click="chooseFilter('陆家嘴')">陆家嘴店</button>
+      <span class="cinema-sort"><SlidersHorizontal :size="14" /> 默认排序</span>
     </div>
 
-    <label class="mini-search">
+    <label class="cinema-search mini-search">
       <Search :size="17" />
       <input v-model="query" placeholder="搜索影院名称或地址" @input="activeFilter = ''" />
     </label>
@@ -127,19 +153,26 @@ onMounted(load)
             <strong>{{ cinema.name.replace('幕间影城 · ', '') }}</strong>
             <span>{{ cinema.address }}</span>
             <div class="cinema-tags">
-              <span>可退改</span>
-              <span>观影小食</span>
-              <span>可停车</span>
+              <span v-if="allScreenings.some((item) => item.cinemaId === cinema.id && item.format === 'IMAX')">IMAX</span>
+              <span v-if="allScreenings.some((item) => item.cinemaId === cinema.id)">
+                {{ allScreenings.filter((item) => item.cinemaId === cinema.id).length }} 场
+              </span>
+              <span v-else>当日无场</span>
             </div>
           </div>
-          <span class="cinema-tag">¥ 19.9 起</span>
+          <div class="cinema-card-side">
+            <span v-if="priceOf(cinema.id)" class="cinema-price">
+              {{ money(priceOf(cinema.id)!) }}<small>起</small>
+            </span>
+            <span class="cinema-card-action">选场次 <ChevronRight :size="13" /></span>
+          </div>
         </button>
       </div>
 
       <section v-if="selected && filtered.includes(selected)" class="cinema-showtimes">
         <div class="mini-section-title">
           <div>
-            <span class="mini-eyebrow">SHOWTIMES</span>
+            <span class="mini-eyebrow">TODAY'S SHOWTIMES</span>
             <h2>{{ selected.name }}</h2>
           </div>
           <TicketCheck :size="20" />
@@ -149,14 +182,16 @@ onMounted(load)
             v-for="day in dates"
             :key="day.value"
             :class="{ active: activeDate === day.value }"
-            @click="activeDate = day.value; loadScreenings()"
+            :disabled="loadingDay"
+            @click="changeDate(day.value)"
           >
             <span>{{ day.label }}</span>
             <small>{{ day.weekday }}</small>
           </button>
         </div>
-        <div v-if="!selectedScreenings.length" class="mini-empty cinema-empty">
-          <span>当前日期暂无场次</span>
+        <div v-if="loadingDay" class="mini-loading">正在读取当日场次...</div>
+        <div v-else-if="!selectedScreenings.length" class="mini-empty cinema-empty">
+          <span>这一天暂无场次</span>
           <small>可以切换日期，或继续浏览其他影院。</small>
         </div>
         <div v-else class="compact-showtimes">
@@ -172,7 +207,7 @@ onMounted(load)
             </div>
             <div class="showtime-movie">
               <strong>{{ movieOf(item.movieId)?.title || '影片' }}</strong>
-              <span>{{ movieOf(item.movieId)?.rating ? `${movieOf(item.movieId)?.rating} 分` : '暂无评分' }}</span>
+              <span>{{ movieOf(item.movieId)?.genres?.[0] || '正在热映' }} · {{ movieOf(item.movieId)?.durationMinutes }} 分钟</span>
             </div>
             <div class="showtime-buy">
               <strong>{{ money(item.basePrice) }}<small>起</small></strong>

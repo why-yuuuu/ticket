@@ -1,7 +1,9 @@
 package com.curtain.ticket.catalog;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.curtain.ticket.admin.CinemaAdminMapper;
 import com.curtain.ticket.common.api.BusinessException;
+import com.curtain.ticket.security.CurrentUser;
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
@@ -13,10 +15,15 @@ public class CatalogService {
 
     private final MovieMapper movieMapper;
     private final CinemaMapper cinemaMapper;
+    private final CinemaAdminMapper cinemaAdminMapper;
 
-    public CatalogService(MovieMapper movieMapper, CinemaMapper cinemaMapper) {
+    public CatalogService(
+            MovieMapper movieMapper,
+            CinemaMapper cinemaMapper,
+            CinemaAdminMapper cinemaAdminMapper) {
         this.movieMapper = movieMapper;
         this.cinemaMapper = cinemaMapper;
+        this.cinemaAdminMapper = cinemaAdminMapper;
     }
 
     @Transactional(readOnly = true)
@@ -72,6 +79,85 @@ public class CatalogService {
                 cinema.longitude(), cinema.latitude(), cinema.phone(), null);
     }
 
+    @Transactional
+    public MovieView createMovie(CatalogController.AdminMovieRequest request) {
+        assertOperatorHasCinema();
+        String title = request.title().trim();
+        if (movieMapper.selectCount(
+                Wrappers.<Movie>lambdaQuery().eq(Movie::getTitle, title)) > 0) {
+            throw BusinessException.conflict("MOVIE_TITLE_EXISTS", "已存在同名影片");
+        }
+        Movie movie = fromRequest(request);
+        movie.setStatus("SHOWING");
+        movieMapper.insert(movie);
+        return CatalogMapper.movie(movie);
+    }
+
+    @Transactional
+    public MovieView updateMovie(long id, CatalogController.AdminMovieRequest request) {
+        assertOperatorHasCinema();
+        Movie existing = movieMapper.selectById(id);
+        if (existing == null) {
+            throw BusinessException.notFound("MOVIE_NOT_FOUND", "影片不存在");
+        }
+        String title = request.title().trim();
+        if (movieMapper.selectCount(
+                Wrappers.<Movie>lambdaQuery()
+                        .eq(Movie::getTitle, title)
+                        .ne(Movie::getId, id)) > 0) {
+            throw BusinessException.conflict("MOVIE_TITLE_EXISTS", "已存在同名影片");
+        }
+        Movie updated = fromRequest(request);
+        updated.setId(id);
+        updated.setStatus(existing.status());
+        updated.setRating(existing.rating());
+        movieMapper.updateById(updated);
+        return CatalogMapper.movie(movieMapper.selectById(id));
+    }
+
+    @Transactional
+    public MovieView updateMovieStatus(long id, String status) {
+        assertOperatorHasCinema();
+        Movie movie = movieMapper.selectById(id);
+        if (movie == null) {
+            throw BusinessException.notFound("MOVIE_NOT_FOUND", "影片不存在");
+        }
+        if (!List.of("SHOWING", "OFFLINE", "UPCOMING").contains(status)) {
+            throw BusinessException.badRequest("MOVIE_STATUS_INVALID", "影片状态不正确");
+        }
+        movie.setStatus(status);
+        movieMapper.updateById(movie);
+        return CatalogMapper.movie(movie);
+    }
+
+    private void assertOperatorHasCinema() {
+        Integer mappingCount = cinemaAdminMapper.countForUser(CurrentUser.id());
+        if (mappingCount == null || mappingCount == 0) {
+            throw BusinessException.forbidden(
+                    "CINEMA_SCOPE_DENIED", "运营账号尚未绑定影院，无权维护影片目录");
+        }
+    }
+
+    private Movie fromRequest(CatalogController.AdminMovieRequest request) {
+        Movie movie = new Movie();
+        movie.setTitle(request.title().trim());
+        movie.setOriginalTitle(request.originalTitle().trim());
+        movie.setGenre(blankToNull(request.genre()));
+        movie.setDirector(blankToNull(request.director()));
+        movie.setCastMembers(blankToNull(request.cast()));
+        movie.setPosterUrl(blankToNull(request.posterUrl()));
+        movie.setBackdropUrl(blankToNull(request.backdropUrl()));
+        movie.setSynopsis(request.synopsis().trim());
+        movie.setDurationMinutes(request.durationMinutes());
+        movie.setReleaseDate(request.releaseDate() == null || request.releaseDate().isBlank()
+                ? null : java.time.LocalDate.parse(request.releaseDate()));
+        return movie;
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
     private Double distanceKm(BigDecimal lat1, BigDecimal lng1, BigDecimal lat2, BigDecimal lng2) {
         if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) {
             return null;
@@ -96,7 +182,11 @@ public class CatalogService {
             Integer durationMinutes,
             String releaseDate,
             BigDecimal rating,
-            String status) {
+            String status,
+            List<String> genres,
+            String genre,
+            String director,
+            String castMembers) {
     }
 
     public record CinemaView(

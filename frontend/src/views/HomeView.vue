@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ChevronRight, MapPin, Star, TicketCheck } from 'lucide-vue-next'
+import {
+  ChevronRight,
+  Clapperboard,
+  MapPin,
+  Search,
+  Star,
+  TicketPercent,
+  TicketCheck,
+} from 'lucide-vue-next'
 import { api } from '../api'
 import { apiError } from '../api/http'
-import type { Cinema, Movie } from '../api/types'
+import type { Cinema, CouponOffer, Movie } from '../api/types'
 import { minutes } from '../lib/format'
 
 const movies = ref<Movie[]>([])
 const cinemas = ref<Cinema[]>([])
+const offers = ref<CouponOffer[]>([])
 const loading = ref(true)
 const error = ref('')
 
@@ -16,6 +25,7 @@ const averageRating = computed(() => {
   const rated = movies.value.filter((movie) => movie.rating)
   return (rated.reduce((sum, movie) => sum + Number(movie.rating), 0) / rated.length).toFixed(1)
 })
+const featured = computed(() => movies.value[0])
 
 onMounted(async () => {
   try {
@@ -30,39 +40,87 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+  offers.value = await api.couponOffers().catch(() => [])
 })
 </script>
 
 <template>
   <div class="home-view mini-home">
-    <section class="mini-hero">
-      <div class="mini-hero-copy">
-        <span class="mini-eyebrow">CURTAIN · MOVIE TICKETS</span>
-        <h1>今晚，<br />去银幕里坐一会儿。</h1>
-        <p>选座、领券、取票，用一张票换两个小时。</p>
+    <section class="home-top">
+      <div class="home-location">
+        <MapPin :size="16" />
+        <strong>上海</strong>
+        <ChevronRight :size="14" />
       </div>
-      <div class="mini-hero-stats">
-        <div><strong>{{ movies.length }}</strong><span>部热映</span></div>
-        <div><strong>{{ cinemas.length }}</strong><span>家影院</span></div>
-        <div><strong>{{ averageRating }}</strong><span>平均评分</span></div>
-      </div>
-      <span class="mini-hero-ring"></span>
+      <RouterLink to="/cinemas" class="home-search">
+        <Search :size="17" />
+        <span>搜索影片、影院</span>
+      </RouterLink>
     </section>
 
     <div v-if="error" class="mini-error">{{ error }}</div>
+    <div v-else-if="loading" class="home-loading">
+      <div class="home-banner-skeleton"></div>
+      <div class="home-shortcuts-skeleton">
+        <span v-for="n in 4" :key="n"></span>
+      </div>
+    </div>
 
-    <section class="mini-quick">
-      <RouterLink to="/cinemas" class="quick-card quick-coral">
-        <span class="quick-icon coral"><MapPin :size="21" /></span>
-        <div><strong>电影票</strong><span>选影院，挑一个好位置</span></div>
-        <ChevronRight :size="16" />
-      </RouterLink>
-      <RouterLink to="/account?tab=coupons" class="quick-card quick-mint">
-        <span class="quick-icon mint"><TicketCheck :size="21" /></span>
-        <div><strong>领券中心</strong><span>先领优惠，再买票</span></div>
-        <ChevronRight :size="16" />
+    <section v-else class="home-banner">
+      <div v-if="featured?.backdropUrl" class="home-banner-art" aria-hidden="true">
+        <img :src="featured.backdropUrl" alt="" />
+      </div>
+      <div class="home-banner-copy">
+        <span>本周观影提案</span>
+        <h1>挑一部好电影，<br />把今晚留给银幕。</h1>
+        <RouterLink to="/cinemas">立即选座 <ChevronRight :size="15" /></RouterLink>
+      </div>
+      <div class="home-banner-stats">
+        <div><strong>{{ movies.length }}</strong><span>部热映</span></div>
+        <div><strong>{{ averageRating }}</strong><span>平均评分</span></div>
+        <div><strong>{{ cinemas.length }}</strong><span>家影院</span></div>
+      </div>
+    </section>
+
+    <section v-if="offers.length" class="home-offers">
+      <div class="mini-section-title">
+        <div>
+          <span class="mini-eyebrow">TICKET PERKS</span>
+          <h2>先领券，再看电影</h2>
+        </div>
+        <RouterLink to="/account?tab=coupons" class="mini-more">卡包 <ChevronRight :size="14" /></RouterLink>
+      </div>
+      <RouterLink to="/account?tab=coupons" class="home-offer">
+        <div>
+          <span>影院专享</span>
+          <strong>{{ offers[0].name }}</strong>
+          <small>{{ offers[0].cinemaName?.replace('幕间影城 · ', '') }} · 满 {{ (offers[0].minSpend / 100).toFixed(0) }} 元可用</small>
+        </div>
+        <div class="home-offer-value">
+          <strong>¥{{ (offers[0].discountAmount / 100).toFixed(0) }}</strong>
+          <span>立即领取</span>
+        </div>
       </RouterLink>
     </section>
+
+    <nav class="home-shortcuts" aria-label="购票快捷入口">
+      <RouterLink to="/cinemas">
+        <span class="quick-icon coral"><Clapperboard :size="20" /></span>
+        <strong>电影票</strong>
+      </RouterLink>
+      <RouterLink to="/cinemas">
+        <span class="quick-icon blue"><MapPin :size="20" /></span>
+        <strong>附近影院</strong>
+      </RouterLink>
+      <RouterLink to="/account?tab=coupons">
+        <span class="quick-icon mint"><TicketPercent :size="20" /></span>
+        <strong>领优惠</strong>
+      </RouterLink>
+      <RouterLink to="/account?tab=tickets">
+        <span class="quick-icon amber"><TicketCheck :size="20" /></span>
+        <strong>我的票</strong>
+      </RouterLink>
+    </nav>
 
     <section class="mini-section">
       <div class="mini-section-title">
@@ -70,7 +128,7 @@ onMounted(async () => {
           <span class="mini-eyebrow">NOW SHOWING</span>
           <h2>热映影片</h2>
         </div>
-        <span class="mini-count">{{ movies.length }} 部</span>
+        <RouterLink to="/cinemas" class="mini-more">全部 <ChevronRight :size="14" /></RouterLink>
       </div>
       <div v-if="loading" class="mini-movie-scroll">
         <div v-for="n in 4" :key="n" class="mini-poster-skeleton"></div>
@@ -80,10 +138,11 @@ onMounted(async () => {
           <div class="mini-poster">
             <img v-if="movie.posterUrl" :src="movie.posterUrl" :alt="movie.title" loading="lazy" />
             <span v-if="movie.rating" class="mini-rating"><Star :size="11" fill="currentColor" /> {{ movie.rating }}</span>
+            <span v-if="movie.genres?.length" class="mini-genre">{{ movie.genres[0] }}</span>
           </div>
           <strong>{{ movie.title }}</strong>
-          <span class="mini-movie-meta">{{ minutes(movie.durationMinutes) }}</span>
-          <button class="mini-buy">购票</button>
+          <span class="mini-movie-meta">{{ minutes(movie.durationMinutes) }} · {{ movie.genres?.[0] || '正在热映' }}</span>
+          <span class="mini-buy">购票</span>
         </RouterLink>
       </div>
     </section>
@@ -108,7 +167,7 @@ onMounted(async () => {
             <strong>{{ cinema.name.replace('幕间影城 · ', '') }}</strong>
             <span>{{ cinema.address }}</span>
           </div>
-          <ChevronRight :size="15" />
+          <span class="mini-cinema-action">选场次 <ChevronRight :size="14" /></span>
         </RouterLink>
       </div>
     </section>

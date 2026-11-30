@@ -3,6 +3,7 @@ package com.curtain.ticket.ticketing;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.curtain.ticket.booking.OrderItem;
 import com.curtain.ticket.booking.OrderItemMapper;
+import com.curtain.ticket.booking.TicketOrderMapper;
 import com.curtain.ticket.catalog.Cinema;
 import com.curtain.ticket.catalog.CinemaMapper;
 import com.curtain.ticket.catalog.Movie;
@@ -27,6 +28,7 @@ public class TicketingService {
     private final CinemaAdminMapper cinemaAdminMapper;
     private final OrderItemMapper orderItemMapper;
     private final MovieMapper movieMapper;
+    private final TicketOrderMapper orderMapper;
 
     public TicketingService(
             TicketMapper ticketMapper,
@@ -35,7 +37,8 @@ public class TicketingService {
             CinemaMapper cinemaMapper,
             CinemaAdminMapper cinemaAdminMapper,
             OrderItemMapper orderItemMapper,
-            MovieMapper movieMapper) {
+            MovieMapper movieMapper,
+            TicketOrderMapper orderMapper) {
         this.ticketMapper = ticketMapper;
         this.checkinMapper = checkinMapper;
         this.screeningMapper = screeningMapper;
@@ -43,6 +46,7 @@ public class TicketingService {
         this.cinemaAdminMapper = cinemaAdminMapper;
         this.orderItemMapper = orderItemMapper;
         this.movieMapper = movieMapper;
+        this.orderMapper = orderMapper;
     }
 
     @Transactional(readOnly = true)
@@ -68,33 +72,78 @@ public class TicketingService {
 
     @Transactional
     public CheckinResult checkin(long operatorId, String pickupCode, long cinemaId) {
-        Cinema cinema = cinemaMapper.selectById(cinemaId);
-        if (cinema == null || !"ACTIVE".equals(cinema.status())) {
-            throw BusinessException.notFound("CINEMA_NOT_FOUND", "影院不存在");
-        }
+        Cinema cinema = requireOperatorCinema(operatorId, cinemaId);
         Ticket ticket = ticketMapper.selectOne(
                 Wrappers.<Ticket>lambdaQuery().eq(Ticket::getPickupCode, pickupCode));
         if (ticket == null) {
             throw BusinessException.notFound("TICKET_NOT_FOUND", "票券不存在");
         }
+        CheckinResult result = checkinTicket(operatorId, ticket, cinema);
+        syncOrderStatus(ticket.id(), null);
+        return result;
+    }
+
+    @Transactional
+    public CheckinResult checkinOrder(long operatorId, String orderNo, long cinemaId) {
+        Cinema cinema = requireOperatorCinema(operatorId, cinemaId);
+        List<Ticket> tickets = ticketMapper.findIssuedByOrderNo(orderNo);
+        if (tickets.isEmpty()) {
+            Ticket existing = ticketMapper.findAnyByOrderNo(orderNo).stream().findFirst().orElse(null);
+            if (existing == null) {
+                throw BusinessException.notFound("ORDER_NOT_FOUND", "订单不存在");
+            }
+            throw BusinessException.conflict("TICKETS_NOT_CHECKINNABLE", "该订单没有待核销票券");
+        }
+        for (Ticket ticket : tickets) {
+            Screening ticketScreening = screeningMapper.selectById(ticket.screeningId());
+            if (ticketScreening == null || !ticketScreening.cinemaId().equals(cinemaId)) {
+                throw BusinessException.forbidden("WRONG_CINEMA", "该订单不属于当前影院");
+            }
+        }
+        CheckinResult result = null;
+        for (Ticket ticket : tickets) {
+            result = checkinTicket(operatorId, ticket, cinema);
+        }
+        syncOrderStatus(tickets.get(0).id(), null);
+        return result;
+    }
+
+    private Cinema requireOperatorCinema(long operatorId, long cinemaId) {
+        Cinema cinema = cinemaMapper.selectById(cinemaId);
+        if (cinema == null || !"ACTIVE".equals(cinema.status())) {
+            throw BusinessException.notFound("CINEMA_NOT_FOUND", "影院不存在");
+        }
+        Integer mapped = cinemaAdminMapper.countForUserAndCinema(operatorId, cinemaId);
+        if (mapped == null || mapped == 0) {
+            throw BusinessException.forbidden("CINEMA_SCOPE_DENIED", "无权在该影院核销票券");
+        }
+        return cinema;
+    }
+
+    private CheckinResult checkinTicket(long operatorId, Ticket ticket, Cinema cinema) {
         if ("USED".equals(ticket.status())) {
             throw BusinessException.conflict("TICKET_ALREADY_USED", "该票已核销");
         }
         Screening screening = screeningMapper.selectById(ticket.screeningId());
-        if (screening == null || !screening.cinemaId().equals(cinemaId)) {
+        if (screening == null || (cinema != null && !screening.cinemaId().equals(cinema.id()))) {
             throw BusinessException.forbidden("WRONG_CINEMA", "该票不属于当前影院");
-        }
-        Integer mapped = cinemaAdminMapper.countForUserAndCinema(operatorId, screening.cinemaId());
-        if (mapped == null || mapped == 0) {
-            throw BusinessException.forbidden("CINEMA_SCOPE_DENIED", "无权在该影院核销票券");
         }
         int updated = ticketMapper.markUsed(ticket.id(), LocalDateTime.now());
         if (updated != 1) {
             throw BusinessException.conflict("TICKET_ALREADY_USED", "该票已核销");
         }
         checkinMapper.insert(new Checkin(
-                null, ticket.id(), operatorId, cinemaId, LocalDateTime.now(), "SUCCESS"));
+                null, ticket.id(), operatorId, screening.cinemaId(), LocalDateTime.now(), "SUCCESS"));
         return new CheckinResult(ticket.ticketNo(), "USED", LocalDateTime.now().toString());
+    }
+
+    private void syncOrderStatus(long ticketId, Long knownOrderId) {
+        Long orderId = knownOrderId == null
+                ? ticketMapper.findOrderIdForTicket(ticketId)
+                : knownOrderId;
+        if (orderId != null && ticketMapper.countUnusedForOrder(orderId) == 0) {
+            orderMapper.markUsed(orderId);
+        }
     }
 
     private TicketView view(Ticket ticket) {

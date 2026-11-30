@@ -15,15 +15,18 @@ const showPassword = ref(false)
 const error = ref('')
 const demoLoginEnabled = ref(false)
 const form = reactive({
-  phone: '13800000001',
+  phone: '',
   password: '',
   nickname: '',
 })
 
 const demoAccounts = [
-  { phone: '13800000001', title: '观众', hint: '浏览、选座、购票' },
-  { phone: '13800000002', title: '影院运营', hint: '影院数据、订单、核销' },
+  { phone: '13800000001', title: '观众演示', hint: '浏览、选座、购票' },
+  { phone: '13800000002', title: '运营演示', hint: '影院数据、订单、核销' },
 ]
+
+const demoHidden =
+  new URLSearchParams(window.location.search).get('demo') === 'off'
 
 watch(
   () => ui.loginOpen,
@@ -32,8 +35,10 @@ watch(
       error.value = ''
       loading.value = false
       demoLoading.value = ''
+      form.password = ''
       try {
-        demoLoginEnabled.value = (await api.authCapabilities()).demoLoginEnabled
+        demoLoginEnabled.value =
+          !demoHidden && (await api.authCapabilities()).demoLoginEnabled
       } catch {
         demoLoginEnabled.value = false
       }
@@ -69,7 +74,11 @@ async function quickLogin(phone: string) {
     ui.closeLogin()
     ui.toast(`欢迎回来，${result.user.nickname}`, 'success')
   } catch (err) {
-    error.value = apiError(err)
+    const message = apiError(err)
+    error.value =
+      message.includes('演示登录未启用')
+        ? '本机快捷登录未开启。请重新运行 .\\scripts\\run-backend.ps1 -Demo 后再试。'
+        : message
   } finally {
     demoLoading.value = ''
   }
@@ -141,7 +150,7 @@ async function quickLogin(phone: string) {
         </form>
 
         <template v-if="mode === 'login' && demoLoginEnabled">
-          <div class="demo-divider"><span>演示账号</span></div>
+          <div class="demo-divider"><span>本机快捷登录</span></div>
           <div class="demo-grid">
             <button
               v-for="account in demoAccounts"
@@ -156,7 +165,7 @@ async function quickLogin(phone: string) {
               </span>
             </button>
           </div>
-          <p class="demo-note">本地演示模式，一键进入；不保存真实账号密码</p>
+          <p class="demo-note">仅供本地验收，点击角色直接进入；日常登录和注册不受影响。</p>
         </template>
 
         <button class="text-switch" @click="mode = mode === 'login' ? 'register' : 'login'">

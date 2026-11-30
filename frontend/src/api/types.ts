@@ -2,6 +2,10 @@ export interface Movie {
   id: number
   title: string
   originalTitle?: string
+  genre?: string
+  genres?: string[]
+  director?: string
+  castMembers?: string
   posterUrl?: string
   backdropUrl?: string
   synopsis?: string
@@ -165,6 +169,7 @@ export interface AdminScreening {
   hallName: string
   startsAt: string
   endsAt: string
+  language: string
   format: string
   basePrice: number
   status: string
@@ -172,6 +177,14 @@ export interface AdminScreening {
   soldCount: number
   availableCount: number
   occupancyRate: number
+}
+
+export interface AdminCheckin {
+  ticketNo: string
+  movieTitle: string
+  seatLabel: string
+  operatorName: string
+  checkedAt: string
 }
 
 export interface AdminHall {
@@ -183,12 +196,28 @@ export interface AdminHall {
   seatCount: number
 }
 
-export interface AdminCheckin {
-  ticketNo: string
+export interface AdminReview {
+  id: number
   movieTitle: string
-  seatLabel: string
-  operatorName: string
-  checkedAt: string
+  rating: number
+  content: string
+  status: 'ACTIVE' | 'HIDDEN'
+  createdAt: string
+}
+
+export interface AdminStatistics {
+  from: string
+  to: string
+  revenueAmount: number
+  ticketCount: number
+  daily: { date: string; revenueAmount: number }[]
+  movies: { title: string; revenueAmount: number }[]
+  halls: {
+    hallName: string
+    soldCount: number
+    capacity: number
+    occupancyRate: number
+  }[]
 }
 
 export interface CheckinResult {
