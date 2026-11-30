@@ -165,7 +165,7 @@ onMounted(async () => {
     <header class="reviews-head">
       <div>
         <span class="section-kicker">AUDIENCE NOTES</span>
-        <h1>{{ selectedMovie ? `${selectedMovie.title} · 观影口碑` : '散场之后，说说你看到的' }}</h1>
+        <h1>{{ selectedMovie ? `${selectedMovie.title} · 观影口碑` : '观众影评' }}</h1>
         <p>每张核销票只对应一条真实观后感，让评分从真实的观影经历里长出来。</p>
       </div>
       <button class="btn btn-primary" @click="openCompose()">

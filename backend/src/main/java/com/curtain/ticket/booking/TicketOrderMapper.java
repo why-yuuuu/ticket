@@ -37,7 +37,8 @@ public interface TicketOrderMapper extends BaseMapper<TicketOrder> {
     @Select("""
             SELECT id, order_no, user_id, screening_id, original_amount, discount_amount,
                    coupon_claim_id, status, total_amount,
-                   contact_name, contact_phone, idempotency_key, expires_at, paid_at, closed_at
+                   contact_name, contact_phone, idempotency_key, expires_at, paid_at, closed_at,
+                   created_at
               FROM ticket_order
              WHERE status = 'PENDING_PAYMENT'
                AND expires_at < #{now}

@@ -38,11 +38,7 @@ public class AuthController {
 
     @PostMapping("/auth/demo-login")
     public AuthService.LoginResult demoLogin(@Valid @RequestBody DemoLoginRequest request) {
-        if (!demoLoginEnabled) {
-            throw com.curtain.ticket.common.api.BusinessException.notFound(
-                    "DEMO_LOGIN_DISABLED", "演示登录未启用");
-        }
-        return authService.demoLogin(request.phone(), request.password());
+        return authService.demoLogin(request.phone());
     }
 
     @GetMapping("/me")
@@ -76,8 +72,7 @@ public class AuthController {
     }
 
     public record DemoLoginRequest(
-            @NotBlank(message = "手机号不能为空") String phone,
-            @NotBlank(message = "演示密码不能为空") String password) {
+            @NotBlank(message = "手机号不能为空") String phone) {
     }
 }
 

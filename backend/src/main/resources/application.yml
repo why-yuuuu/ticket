@@ -49,6 +49,4 @@ app:
     callback-secret: ${PAYMENT_CALLBACK_SECRET:}
   demo-login:
     enabled: ${DEMO_LOGIN_ENABLED:false}
-  demo:
-    credential: ${DEMO_LOGIN_CREDENTIAL:}
 

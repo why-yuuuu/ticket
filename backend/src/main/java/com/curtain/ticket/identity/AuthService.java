@@ -16,17 +16,17 @@ public class AuthService {
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final String demoCredential;
+    private final boolean demoLoginEnabled;
 
     public AuthService(
             UserMapper userMapper,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            @Value("${app.demo.credential:}") String demoCredential) {
+            @Value("${app.demo-login.enabled:false}") boolean demoLoginEnabled) {
         this.userMapper = userMapper;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
-        this.demoCredential = demoCredential;
+        this.demoLoginEnabled = demoLoginEnabled;
     }
 
     @Transactional
@@ -62,12 +62,12 @@ public class AuthService {
     }
 
     @Transactional(readOnly = true)
-    public LoginResult demoLogin(String phone, String password) {
-        if (demoCredential.isBlank()
-                || !java.security.MessageDigest.isEqual(
-                        password.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                        demoCredential.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
-            throw BusinessException.badRequest("INVALID_DEMO_CREDENTIAL", "演示凭据无效");
+    public LoginResult demoLogin(String phone) {
+        if (!demoLoginEnabled) {
+            throw BusinessException.notFound("DEMO_LOGIN_DISABLED", "演示登录未启用");
+        }
+        if (!DEMO_USER_PHONE.equals(phone) && !DEMO_ADMIN_PHONE.equals(phone)) {
+            throw BusinessException.badRequest("INVALID_DEMO_ACCOUNT", "该账号不是演示账号");
         }
         AppUser user = userMapper.selectOne(
                 Wrappers.<AppUser>lambdaQuery().eq(AppUser::getPhone, phone));
@@ -89,6 +89,9 @@ public class AuthService {
         String token = jwtService.issue(user.id(), user.phone(), roles);
         return new LoginResult(token, new UserView(user.id(), user.phone(), user.nickname(), roles));
     }
+
+    static final String DEMO_USER_PHONE = "13800000001";
+    static final String DEMO_ADMIN_PHONE = "13800000002";
 
     public record LoginResult(String token, UserView user) {
     }

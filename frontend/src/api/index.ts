@@ -1,6 +1,9 @@
 import { http } from './http'
 import type {
   AdminOrder,
+  AdminCheckin,
+  AdminHall,
+  AdminScreening,
   AuthCapabilities,
   AuthResult,
   CheckinResult,
@@ -28,8 +31,8 @@ export const api = {
   async login(phone: string, password: string) {
     return (await http.post<AuthResult>('/auth/login', { phone, password })).data
   },
-  async demoLogin(phone: string, password: string) {
-    return (await http.post<AuthResult>('/auth/demo-login', { phone, password })).data
+  async demoLogin(phone: string) {
+    return (await http.post<AuthResult>('/auth/demo-login', { phone })).data
   },
   async authCapabilities() {
     return (await http.get<AuthCapabilities>('/auth/capabilities')).data
@@ -131,10 +134,36 @@ export const api = {
       await http.get<Dashboard>(`/admin/cinemas/${cinemaId}/dashboard`, { params: { date } })
     ).data
   },
-  async adminOrders(cinemaId: number, date: string) {
+  async adminOrders(cinemaId: number, params: { date?: string; status?: string; q?: string } = {}) {
     return (
-      await http.get<AdminOrder[]>(`/admin/cinemas/${cinemaId}/orders`, { params: { date } })
+      await http.get<AdminOrder[]>(`/admin/cinemas/${cinemaId}/orders`, { params })
     ).data
+  },
+  async adminScreenings(cinemaId: number, date?: string) {
+    return (
+      await http.get<AdminScreening[]>(`/admin/cinemas/${cinemaId}/screenings`, { params: { date } })
+    ).data
+  },
+  async createScreening(cinemaId: number, payload: {
+    movieId: number
+    hallId: number
+    startsAt: string
+    basePrice: number
+    language?: string
+    format?: string
+  }) {
+    return (
+      await http.post<AdminScreening>(`/admin/cinemas/${cinemaId}/screenings`, payload)
+    ).data
+  },
+  async closeScreening(cinemaId: number, screeningId: number) {
+    await http.post(`/admin/cinemas/${cinemaId}/screenings/${screeningId}/close`)
+  },
+  async adminHalls(cinemaId: number) {
+    return (await http.get<AdminHall[]>(`/admin/cinemas/${cinemaId}/halls`)).data
+  },
+  async adminCheckins(cinemaId: number) {
+    return (await http.get<AdminCheckin[]>(`/admin/cinemas/${cinemaId}/checkins`)).data
   },
   async adminCoupons(cinemaId: number) {
     return (await http.get<CouponTemplate[]>(`/admin/cinemas/${cinemaId}/coupons`)).data

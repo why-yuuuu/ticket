@@ -10,6 +10,7 @@ const auth = useAuthStore()
 const ui = useUiStore()
 const mode = ref<'login' | 'register'>('login')
 const loading = ref(false)
+const demoLoading = ref('')
 const showPassword = ref(false)
 const error = ref('')
 const demoLoginEnabled = ref(false)
@@ -30,6 +31,7 @@ watch(
     if (open) {
       error.value = ''
       loading.value = false
+      demoLoading.value = ''
       try {
         demoLoginEnabled.value = (await api.authCapabilities()).demoLoginEnabled
       } catch {
@@ -58,22 +60,18 @@ async function submit() {
 
 async function quickLogin(phone: string) {
   error.value = ''
-  loading.value = true
+  demoLoading.value = phone
   form.phone = phone
   mode.value = 'login'
   try {
-    if (!form.password) {
-      error.value = '请输入本机演示凭据'
-      return
-    }
-    const result = await api.demoLogin(phone, form.password)
+    const result = await api.demoLogin(phone)
     auth.setSession(result.token, result.user)
     ui.closeLogin()
     ui.toast(`欢迎回来，${result.user.nickname}`, 'success')
   } catch (err) {
     error.value = apiError(err)
   } finally {
-    loading.value = false
+    demoLoading.value = ''
   }
 }
 </script>
@@ -149,14 +147,16 @@ async function quickLogin(phone: string) {
               v-for="account in demoAccounts"
               :key="account.phone"
               class="demo-account"
-              :disabled="loading"
+              :disabled="loading || Boolean(demoLoading)"
               @click="quickLogin(account.phone)"
             >
               <span class="demo-role">{{ account.title }}</span>
-              <span class="demo-hint">{{ account.hint }}</span>
+              <span class="demo-hint">
+                {{ demoLoading === account.phone ? '正在进入...' : account.hint }}
+              </span>
             </button>
           </div>
-          <p class="demo-note">先在密码框输入本机演示凭据，再点击角色登录</p>
+          <p class="demo-note">本地演示模式，一键进入；不保存真实账号密码</p>
         </template>
 
         <button class="text-switch" @click="mode = mode === 'login' ? 'register' : 'login'">

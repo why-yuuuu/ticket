@@ -1,7 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
-import { Armchair, Clapperboard, LogOut, Ticket, UserRound } from 'lucide-vue-next'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import {
+  CalendarDays,
+  ChevronDown,
+  Clapperboard,
+  LogOut,
+  MapPin,
+  PanelLeftClose,
+  Search,
+  Ticket,
+  UserRound,
+} from 'lucide-vue-next'
+import BottomNav from './components/BottomNav.vue'
 import LoginModal from './components/LoginModal.vue'
 import ToastStack from './components/ToastStack.vue'
 import { useAuthStore } from './stores/auth'
@@ -10,10 +21,22 @@ import { useUiStore } from './stores/ui'
 const auth = useAuthStore()
 const ui = useUiStore()
 const route = useRoute()
+const router = useRouter()
 
-const canOperate = computed(() =>
-  auth.user?.roles.includes('CINEMA_ADMIN') ?? false,
-)
+const isOps = computed(() => route.path.startsWith('/ops'))
+const canOperate = computed(() => auth.user?.roles.includes('CINEMA_ADMIN') ?? false)
+const opsTabs = [
+  { key: 'overview', label: '经营概览' },
+  { key: 'screenings', label: '场次排片' },
+  { key: 'orders', label: '订单管理' },
+  { key: 'checkin', label: '取票核销' },
+  { key: 'campaigns', label: '营销活动' },
+]
+const opsTabIcons = [CalendarDays, Clapperboard, Ticket, Search, PanelLeftClose]
+const activeOpsTab = computed({
+  get: () => (typeof route.query.tab === 'string' ? route.query.tab : 'overview'),
+  set: (tab: string) => router.push({ path: '/ops', query: { tab } }),
+})
 
 onMounted(() => {
   if (auth.token) auth.fetchMe()
@@ -22,78 +45,104 @@ onMounted(() => {
 function logout() {
   auth.logout()
   ui.toast('已退出登录', 'neutral')
+  if (isOps.value) router.push('/')
 }
 </script>
 
 <template>
-  <div class="app-shell">
-    <header class="site-header">
-      <div class="header-inner">
-        <RouterLink to="/" class="brand" aria-label="幕间首页">
-          <span class="brand-mark"><Ticket :size="20" :stroke-width="2.2" /></span>
-          <span class="brand-name">幕间</span>
-          <span class="brand-sub">CURTAIN</span>
-        </RouterLink>
-
-        <nav class="main-nav" aria-label="主导航">
-          <RouterLink to="/" :class="{ active: route.path === '/' }">正在热映</RouterLink>
-          <RouterLink
-            v-if="auth.isLoggedIn"
-            to="/account"
-            :class="{ active: route.path === '/account' }"
-          >
-            我的票夹
-          </RouterLink>
-          <RouterLink to="/reviews" :class="{ active: route.path === '/reviews' }">
-            观影口碑
-          </RouterLink>
-          <RouterLink
-            v-if="canOperate"
-            to="/ops"
-            :class="{ active: route.path === '/ops' }"
-          >
-            影院工作台
-          </RouterLink>
-        </nav>
-
-        <div class="header-actions">
-          <button v-if="!auth.isLoggedIn" class="btn btn-ghost btn-sm" @click="ui.openLogin()">
-            <UserRound :size="16" />
-            登录
-          </button>
-          <div v-else class="user-menu">
-            <RouterLink to="/account" class="user-chip">
-              <span class="user-avatar">{{ auth.user?.nickname.slice(0, 1) }}</span>
-              <span class="user-name">{{ auth.user?.nickname }}</span>
-            </RouterLink>
-            <button class="icon-btn" title="退出登录" aria-label="退出登录" @click="logout">
-              <LogOut :size="17" />
-            </button>
-          </div>
+  <div v-if="isOps" class="ops-shell">
+    <aside class="ops-sidebar">
+      <RouterLink to="/" class="ops-brand">
+        <span class="ops-brand-mark"><Ticket :size="19" /></span>
+        <div>
+          <strong>幕间</strong>
+          <span>影院运营中心</span>
         </div>
+      </RouterLink>
+
+      <nav class="ops-nav" aria-label="运营端导航">
+        <span class="ops-nav-label">工作台</span>
+        <button
+          v-for="tab in opsTabs"
+          :key="tab.key"
+          :class="{ active: activeOpsTab === tab.key }"
+          @click="activeOpsTab = tab.key"
+        >
+          <component :is="opsTabIcons[opsTabs.indexOf(tab)]" :size="18" />
+          {{ tab.label }}
+        </button>
+      </nav>
+
+      <div class="ops-sidebar-foot">
+        <RouterLink to="/" class="ops-back-link">
+          <PanelLeftClose :size="16" />
+          返回用户端
+        </RouterLink>
+        <button v-if="auth.isLoggedIn" class="ops-logout" @click="logout">
+          <LogOut :size="16" />
+          退出登录
+        </button>
+      </div>
+    </aside>
+
+    <div class="ops-main">
+      <header class="ops-topbar">
+        <div class="ops-context">
+          <span>运营中心</span>
+          <ChevronDown :size="14" />
+          <strong>{{ activeOpsTab === 'overview' ? '经营概览' : opsTabs.find((tab) => tab.key === activeOpsTab)?.label }}</strong>
+        </div>
+        <div class="ops-account">
+          <MapPin :size="15" />
+          <span>{{ auth.user?.nickname || '未登录' }}</span>
+          <span class="ops-avatar">{{ auth.user?.nickname?.slice(0, 1) || '运' }}</span>
+        </div>
+      </header>
+      <main class="ops-content">
+        <RouterView />
+      </main>
+    </div>
+    <nav class="ops-mobile-tabs" aria-label="运营端手机导航">
+      <button
+        v-for="tab in opsTabs"
+        :key="tab.key"
+        :class="{ active: activeOpsTab === tab.key }"
+        @click="activeOpsTab = tab.key"
+      >
+        <component :is="opsTabIcons[opsTabs.indexOf(tab)]" :size="17" />
+        <span>{{ tab.label }}</span>
+      </button>
+    </nav>
+    <LoginModal />
+    <ToastStack />
+  </div>
+
+  <div v-else class="mini-shell">
+    <header class="mini-header">
+      <RouterLink to="/" class="mini-brand">
+        <span class="mini-brand-mark"><Ticket :size="18" /></span>
+        <strong>幕间</strong>
+      </RouterLink>
+      <div class="mini-header-actions">
+        <button class="mini-location"><MapPin :size="14" /> 上海 <ChevronDown :size="12" /></button>
+        <button v-if="!auth.isLoggedIn" class="mini-login" @click="ui.openLogin()">
+          <UserRound :size="15" /> 登录
+        </button>
+        <RouterLink v-else to="/account" class="mini-avatar">
+          {{ auth.user?.nickname.slice(0, 1) }}
+        </RouterLink>
       </div>
     </header>
 
-    <main>
+    <main class="mini-main">
       <RouterView />
     </main>
 
-    <footer class="site-footer">
-      <div class="footer-inner">
-        <div class="footer-brand">
-          <span class="brand-mark"><Clapperboard :size="19" /></span>
-          <div>
-            <strong>幕间</strong>
-            <span>多影院在线选座购票</span>
-          </div>
-        </div>
-        <div class="footer-note">
-          <Armchair :size="16" />
-          <span>演示项目 · 模拟支付 · 不产生真实交易</span>
-        </div>
-      </div>
-    </footer>
-
+    <RouterLink v-if="canOperate" to="/ops" class="ops-entry">
+      <Clapperboard :size="16" />
+      运营工作台
+    </RouterLink>
+    <BottomNav v-if="!route.path.startsWith('/booking/')" />
     <LoginModal />
     <ToastStack />
   </div>

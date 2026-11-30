@@ -133,6 +133,12 @@ export interface Dashboard {
   screeningCount: number
   soldSeatCount: number
   revenueAmount: number
+  metrics: {
+    pendingPickupCount: number
+    pendingPaymentCount: number
+    expiredPaymentCount: number
+    occupancyRate: number
+  }
 }
 
 export interface AdminOrder {
@@ -143,8 +149,46 @@ export interface AdminOrder {
   discountAmount: number
   totalAmount: number
   contactName: string
+  contactPhone: string
   seats: string[]
+  movieTitle?: string
+  startsAt?: string
   paidAt?: string
+  createdAt?: string
+}
+
+export interface AdminScreening {
+  id: number
+  movieId: number
+  movieTitle: string
+  hallId: number
+  hallName: string
+  startsAt: string
+  endsAt: string
+  format: string
+  basePrice: number
+  status: string
+  seatCount: number
+  soldCount: number
+  availableCount: number
+  occupancyRate: number
+}
+
+export interface AdminHall {
+  id: number
+  name: string
+  seatRows: number
+  seatColumns: number
+  screenType: string
+  seatCount: number
+}
+
+export interface AdminCheckin {
+  ticketNo: string
+  movieTitle: string
+  seatLabel: string
+  operatorName: string
+  checkedAt: string
 }
 
 export interface CheckinResult {

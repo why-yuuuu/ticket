@@ -11,6 +11,7 @@
 | 黑马点评秒杀券 | 优惠券库存、个人限领、Redis Lua | Lua 负责高并发前置判断，MySQL 条件扣减和唯一约束兜底 |
 | 黑马点评异步订单 | 定时清理、订单超时关闭 | 第一版为何先不引入消息队列 |
 | 黑马点评点评 | 核销票一票一评、评分聚合 | 为什么评价资格来自交易事实而不是前端按钮 |
+| 苍穹外卖商家工作台 | 独立运营端、经营指标、订单筛选、排片新增 | 为什么运营端不复用观众页面，服务层如何限制影院范围 |
 
 重点是掌握交易正确性，不需要在原课程代码上硬拼页面。新项目独立在 `ticket/`，避免把课程 demo 的配置和提交历史带进公开仓库。
 
@@ -22,14 +23,13 @@
 Copy-Item .env.example .env
 ```
 
-将 `.env` 中的占位值换成仅本机使用的随机值。数据库、Redis、JWT 与支付配置由脚本从 `.env` 读取。需要体验演示账号时，只在当前 PowerShell 设置：
+将 `.env` 中的占位值换成仅本机使用的随机值。数据库、Redis、JWT 与支付配置由脚本从 `.env` 读取。需要体验一键演示账号时，启动脚本加 `-Demo`：
 
 ```powershell
-$env:DEMO_LOGIN_ENABLED='true'
-$env:DEMO_LOGIN_CREDENTIAL='replace-with-a-local-demo-credential'
+.\scripts\run-backend.ps1 -Demo
 ```
 
-然后运行后端，并在登录框密码处输入同一个本机凭据。凭据不会进入前端源码或提交记录。修改凭据后需要重启后端，环境变量不会注入已在运行的 Java 进程。
+登录弹窗会显示“观众”和“影院运营”，点击即可进入，不需要填写密码。演示接口只接受两个固定手机号，不会进入前端源码或提交记录。不加 `-Demo` 时演示登录保持关闭。
 
 启动基础设施：
 
@@ -74,17 +74,18 @@ git status --short
 7. 阅读 `CouponService.claim`，按“Redis Lua 预占 -> MySQL 扣库存 -> 插入领取记录 -> 失败补偿”复述领券链路。
 8. 阅读 `OrderService.lockForOrder` 与 `CouponService.release`，理解券的 `AVAILABLE/LOCKED/USED` 状态机和取消释放。
 9. 阅读 `ReviewService`，理解为何只有 `USED` 票能评价，以及唯一索引如何阻止一票多评。
-10. 每完成一个阶段，补对应测试，再更新 README 与文档。
+10. 阅读 `AdminService.createScreening`，按“影院范围 -> 影厅归属 -> 时间冲突 -> 座位快照”理解排片新增。
+11. 每完成一个阶段，补对应测试，再更新 README 与文档。
 
 ## 5. 接口复现脚本
 
-以下命令只用于本地演示。演示账号凭据来自当前进程的 `DEMO_LOGIN_CREDENTIAL`，不是生产配置。
+以下命令只用于本地演示。演示接口只接受固定手机号，不读取演示密码，不是生产配置。
 
 ```powershell
 $base = 'http://localhost:8080/api/v1'
 $login = Invoke-RestMethod -Method Post -Uri "$base/auth/demo-login" `
   -ContentType 'application/json' `
-  -Body (@{ phone='13800000001'; password=$env:DEMO_LOGIN_CREDENTIAL } | ConvertTo-Json)
+  -Body (@{ phone='13800000001' } | ConvertTo-Json)
 $headers = @{ Authorization = "Bearer $($login.token)" }
 
 $movies = Invoke-RestMethod -Uri "$base/movies?status=SHOWING"
@@ -105,7 +106,7 @@ $seats = Invoke-RestMethod -Uri "$base/screenings/$($screenings[0].id)/seats"
 5. 展示票券与取票码。
 6. 切换影院运营账号，在影院工作台完成核销。
 7. 再次核销，展示重复核销保护。
-8. 展示运营端票房统计和影院数据隔离。
+8. 展示运营端经营指标、场次排片、订单筛选和影院数据隔离。
 9. 演示运营账号只能访问被授权的影院。
 10. 在账户页抢券，下一单选券，观察原价、券减、实付；取消订单后确认券回到卡包。
 11. 核销后在“观影口碑”发布点评，再尝试同一票重复提交，确认返回冲突。
@@ -126,7 +127,7 @@ $seats = Invoke-RestMethod -Uri "$base/screenings/$($screenings[0].id)/seats"
 
 ### 登录弹窗没有演示账号按钮
 
-这是预期行为。演示登录默认关闭，前端通过 `/auth/capabilities` 探测。需要本地演示时，先设置 `DEMO_LOGIN_ENABLED=true` 和 `DEMO_LOGIN_CREDENTIAL`，再重启后端；普通注册账号不受影响。
+这是预期行为。演示登录默认关闭，前端通过 `/auth/capabilities` 探测。需要本地演示时，用 `.\scripts\run-backend.ps1 -Demo` 重启后端；普通注册账号不受影响。
 
 ### 领券后再次点击还是提示已领取
 

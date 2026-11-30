@@ -1,3 +1,7 @@
+param(
+    [switch]$Demo
+)
+
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -24,6 +28,9 @@ if (-not $env:DB_USERNAME) {
 }
 if (-not $env:DB_PASSWORD) {
     $env:DB_PASSWORD = $env:MYSQL_PASSWORD
+}
+if ($Demo) {
+    $env:DEMO_LOGIN_ENABLED = 'true'
 }
 
 Push-Location (Join-Path $root 'backend')

@@ -3,8 +3,10 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
-    $untrackedFiles = @(git ls-files --others --exclude-standard)
-    $trackedFiles = @(git ls-files --cached)
+    # core.quotepath escapes non-ASCII names, which Test-Path cannot resolve.
+    # Disable quoting for this process so Chinese document names remain usable.
+    $untrackedFiles = @(git -c core.quotepath=false ls-files --others --exclude-standard)
+    $trackedFiles = @(git -c core.quotepath=false ls-files --cached)
     $scanFiles = @($trackedFiles + $untrackedFiles | Sort-Object -Unique)
     if ($LASTEXITCODE -ne 0) {
         throw 'Unable to read staged files. Run this inside the project Git repository.'

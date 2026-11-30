@@ -110,7 +110,7 @@ watch(selectedDate, loadScreenings)
       <RouterLink to="/" class="btn btn-primary">返回热映</RouterLink>
     </div>
     <template v-else>
-      <section class="movie-detail-hero">
+      <section class="movie-detail-hero mini-movie-detail">
         <div class="movie-detail-bg">
           <img :src="movie.backdropUrl || movie.posterUrl" alt="" aria-hidden="true" />
         </div>
@@ -144,7 +144,7 @@ watch(selectedDate, loadScreenings)
         </div>
       </section>
 
-      <section id="screenings" class="page section schedule-section">
+      <section id="screenings" class="page section schedule-section mini-schedule-section">
         <div class="schedule-head">
           <div>
             <span class="section-kicker">CHOOSE A SHOW</span>

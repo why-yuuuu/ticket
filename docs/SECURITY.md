@@ -26,7 +26,7 @@ JWT_SECRET
 
 示例配置只允许使用明显的占位值，例如 `change-me`。
 
-`scripts/run-backend.ps1` 会把 `.env` 读入当前进程并映射数据库变量；其他启动方式需要在当前 PowerShell 会话另外设置同名变量。
+`scripts/run-backend.ps1` 会把 `.env` 读入当前进程并映射数据库变量；加上 `-Demo` 时只为本次后端进程开启本地一键演示登录。其他启动方式需要在当前 PowerShell 会话另外设置同名变量。
 
 ## 3. 提交前检查
 

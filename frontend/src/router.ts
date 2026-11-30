@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from './views/HomeView.vue'
+import CinemaView from './views/CinemaView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -9,6 +10,7 @@ const router = createRouter({
   },
   routes: [
     { path: '/', name: 'home', component: HomeView },
+    { path: '/cinemas', name: 'cinemas', component: CinemaView },
     {
       path: '/movies/:id',
       name: 'movie',

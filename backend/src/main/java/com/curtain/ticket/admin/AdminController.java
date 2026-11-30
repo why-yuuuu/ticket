@@ -10,6 +10,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 @RestController
 @RequestMapping("/api/v1/admin")
@@ -39,8 +44,51 @@ public class AdminController {
     public List<AdminService.AdminOrderView> orders(
             @PathVariable long cinemaId,
             @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false, name = "q") String query) {
+        return adminService.orders(cinemaId, date, status, query);
+    }
+
+    @GetMapping("/cinemas/{cinemaId}/screenings")
+    public List<AdminService.ScreeningRow> screenings(
+            @PathVariable long cinemaId,
+            @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return adminService.orders(cinemaId, date);
+        return adminService.screenings(cinemaId, date);
+    }
+
+    @PostMapping("/cinemas/{cinemaId}/screenings")
+    public AdminService.ScreeningRow createScreening(
+            @PathVariable long cinemaId,
+            @Valid @RequestBody CreateScreeningRequest request) {
+        return adminService.createScreening(cinemaId, request.movieId(), request.hallId(),
+                request.startsAt(), request.basePrice(), request.language(), request.format());
+    }
+
+    @PostMapping("/cinemas/{cinemaId}/screenings/{screeningId}/close")
+    public void closeScreening(
+            @PathVariable long cinemaId, @PathVariable long screeningId) {
+        adminService.closeScreening(cinemaId, screeningId);
+    }
+
+    @GetMapping("/cinemas/{cinemaId}/halls")
+    public List<AdminService.HallView> halls(@PathVariable long cinemaId) {
+        return adminService.halls(cinemaId);
+    }
+
+    @GetMapping("/cinemas/{cinemaId}/checkins")
+    public List<AdminService.CheckinView> checkins(@PathVariable long cinemaId) {
+        return adminService.checkins(cinemaId);
+    }
+
+    public record CreateScreeningRequest(
+            @Positive(message = "请选择影片") long movieId,
+            @Positive(message = "请选择影厅") long hallId,
+            @NotNull(message = "请选择开场时间") java.time.LocalDateTime startsAt,
+            @Positive(message = "票价必须大于 0") int basePrice,
+            String language,
+            String format) {
     }
 }
 

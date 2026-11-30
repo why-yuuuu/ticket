@@ -92,6 +92,7 @@ public class OrderService {
                 idempotencyKey,
                 hold.expiresAt(),
                 null,
+                null,
                 null);
         try {
             orderMapper.insert(order);
