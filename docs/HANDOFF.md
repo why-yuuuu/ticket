@@ -41,7 +41,7 @@
 - 后端 `backend\mvnw.cmd -B clean test`：10 个测试全部通过，含匿名读取 `/auth/capabilities` 的 Web 层回归。
 - 前端 `npm run build`：生产构建通过。
 - 密钥扫描与暂存区差异检查：通过。
-- GitHub Actions 运行 `46439777523`：后端测试与前端构建均成功。
+- GitHub Actions 运行 `46441669015`：10 个后端测试与前端构建均成功。
 - Flyway 已在本地执行 V6-V11，当前 schema 版本为 11。
 - 券领取成功；订单原价 10400、优惠 2000、实付 8400；支付后出票 2 张，券变 `USED`。
 - 重复领券返回 `409 COUPON_ALREADY_CLAIMED`；跨影院查券返回 `403 CINEMA_SCOPE_DENIED`。
