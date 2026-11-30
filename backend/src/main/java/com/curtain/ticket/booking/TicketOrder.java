@@ -20,6 +20,9 @@ public class TicketOrder {
     private String orderNo;
     private Long userId;
     private Long screeningId;
+    private Integer originalAmount;
+    private Integer discountAmount;
+    private Long couponClaimId;
     private String status;
     private Integer totalAmount;
     private String contactName;
@@ -33,6 +36,9 @@ public class TicketOrder {
     public String orderNo() { return orderNo; }
     public Long userId() { return userId; }
     public Long screeningId() { return screeningId; }
+    public Integer originalAmount() { return originalAmount; }
+    public Integer discountAmount() { return discountAmount; }
+    public Long couponClaimId() { return couponClaimId; }
     public String status() { return status; }
     public Integer totalAmount() { return totalAmount; }
     public String contactName() { return contactName; }

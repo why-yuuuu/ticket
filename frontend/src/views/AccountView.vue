@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
+  BadgePercent,
   CircleCheck,
   CircleX,
   Clock3,
@@ -9,11 +10,12 @@ import {
   LoaderCircle,
   MapPin,
   QrCode,
+  Star,
   Ticket as TicketIcon,
 } from 'lucide-vue-next'
 import { api } from '../api'
 import { apiError } from '../api/http'
-import type { Movie, Order, Screening, Ticket } from '../api/types'
+import type { CouponOffer, Movie, MyCoupon, Order, Screening, Ticket } from '../api/types'
 import {
   fullDateTime,
   money,
@@ -27,13 +29,19 @@ import { useUiStore } from '../stores/ui'
 const auth = useAuthStore()
 const ui = useUiStore()
 const route = useRoute()
-const tab = ref<'orders' | 'tickets'>(route.query.tab === 'tickets' ? 'tickets' : 'orders')
+const initialTab = route.query.tab
+const tab = ref<'orders' | 'tickets' | 'coupons'>(
+  initialTab === 'tickets' || initialTab === 'coupons' ? initialTab : 'orders',
+)
 const orders = ref<Order[]>([])
 const tickets = ref<Ticket[]>([])
+const coupons = ref<MyCoupon[]>([])
+const offers = ref<CouponOffer[]>([])
 const screenings = ref<Map<number, Screening>>(new Map())
 const movies = ref<Map<number, Movie>>(new Map())
 const loading = ref(true)
 const acting = ref('')
+const claiming = ref(0)
 const error = ref('')
 
 const visibleTickets = computed(() =>
@@ -41,11 +49,14 @@ const visibleTickets = computed(() =>
 )
 const upcoming = computed(() => orders.value.filter((order) => order.status === 'PENDING_PAYMENT'))
 const paidTotal = computed(() =>
-  tickets.value.reduce((sum, ticket) => {
-    const screening = screenings.value.get(ticket.screeningId)
-    return sum + (screening?.basePrice ?? 0)
-  }, 0),
+  orders.value
+    .filter((order) => ['PAID', 'TICKET_ISSUED', 'USED'].includes(order.status))
+    .reduce((sum, order) => sum + order.totalAmount, 0),
 )
+const claimableOffers = computed(() => {
+  const claimed = new Set(coupons.value.map((coupon) => coupon.templateId))
+  return offers.value.filter((offer) => !claimed.has(offer.id))
+})
 
 async function load() {
   if (!auth.isLoggedIn) {
@@ -55,9 +66,16 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [orderList, ticketList] = await Promise.all([api.orders(), api.tickets()])
+    const [orderList, ticketList, couponList, offerList] = await Promise.all([
+      api.orders(),
+      api.tickets(),
+      api.myCoupons(),
+      api.couponOffers(),
+    ])
     orders.value = orderList
     tickets.value = ticketList
+    coupons.value = couponList
+    offers.value = offerList
 
     const screeningIds = [
       ...new Set([
@@ -138,6 +156,26 @@ async function cancel(order: Order) {
   }
 }
 
+async function claim(offer: CouponOffer) {
+  claiming.value = offer.id
+  try {
+    await api.claimCoupon(offer.id)
+    ui.toast('优惠券已放入卡包', 'success')
+    await load()
+  } catch (err) {
+    ui.toast(apiError(err), 'error')
+  } finally {
+    claiming.value = 0
+  }
+}
+
+const couponStatusText: Record<string, string> = {
+  AVAILABLE: '待使用',
+  LOCKED: '待支付订单占用',
+  USED: '已使用',
+  EXPIRED: '已过期',
+}
+
 onMounted(load)
 </script>
 
@@ -165,6 +203,7 @@ onMounted(load)
           <div><strong>{{ tickets.length }}</strong><span>张票券</span></div>
           <div><strong>{{ orders.length }}</strong><span>笔订单</span></div>
           <div><strong>{{ money(paidTotal) }}</strong><span>累计观影</span></div>
+          <div><strong>{{ coupons.filter((coupon) => coupon.status === 'AVAILABLE').length }}</strong><span>张优惠券</span></div>
         </div>
       </header>
 
@@ -182,6 +221,10 @@ onMounted(load)
         <button :class="{ active: tab === 'tickets' }" @click="tab = 'tickets'">
           我的票券
           <span>{{ tickets.length }}</span>
+        </button>
+        <button :class="{ active: tab === 'coupons' }" @click="tab = 'coupons'">
+          优惠券
+          <span>{{ coupons.length }}</span>
         </button>
       </div>
 
@@ -231,6 +274,7 @@ onMounted(load)
               </div>
               <div class="order-price">
                 <strong>{{ money(order.totalAmount) }}</strong>
+                <span v-if="order.discountAmount">已省 {{ money(order.discountAmount) }}</span>
                 <span>{{ order.items.length }} 张</span>
               </div>
             </div>
@@ -259,7 +303,7 @@ onMounted(load)
         </div>
       </div>
 
-      <div v-else>
+      <div v-else-if="tab === 'tickets'">
         <div v-if="!visibleTickets.length" class="empty-panel">
           <QrCode :size="34" />
           <h3>票夹还是空的</h3>
@@ -291,6 +335,14 @@ onMounted(load)
                   <span>座位 {{ ticket.seatLabel }}</span>
                   <span>{{ ticket.format }}</span>
                 </div>
+                <RouterLink
+                  v-if="ticket.status === 'USED' && ticket.movieId"
+                  :to="`/reviews?movieId=${ticket.movieId}&ticket=${ticket.ticketNo}`"
+                  class="ticket-review-link"
+                >
+                  <Star :size="13" />
+                  写下观后感
+                </RouterLink>
               </div>
             </div>
             <div class="ticket-stub">
@@ -315,6 +367,73 @@ onMounted(load)
             />
           </article>
         </div>
+      </div>
+
+      <div v-else class="coupon-wallet">
+        <section v-if="claimableOffers.length" class="coupon-section">
+          <div class="coupon-section-head">
+            <div>
+              <span class="section-kicker">CLAIM A PERK</span>
+              <h2>可领取优惠</h2>
+            </div>
+            <BadgePercent :size="21" />
+          </div>
+          <div class="offer-list">
+            <article v-for="offer in claimableOffers" :key="offer.id" class="offer-card">
+              <div class="offer-value">
+                <strong>{{ money(offer.discountAmount) }}</strong>
+                <span>立减</span>
+              </div>
+              <div class="offer-info">
+                <h3>{{ offer.name }}</h3>
+                <p>{{ offer.cinemaName }}</p>
+                <span>满 {{ money(offer.minSpend) }} 可用 · 剩余 {{ offer.remainingStock }} 张</span>
+              </div>
+              <button
+                class="btn btn-primary btn-sm"
+                :disabled="claiming === offer.id"
+                @click="claim(offer)"
+              >
+                <LoaderCircle v-if="claiming === offer.id" class="spin" :size="15" />
+                {{ claiming === offer.id ? '领取中' : '立即领取' }}
+              </button>
+            </article>
+          </div>
+        </section>
+
+        <section class="coupon-section">
+          <div class="coupon-section-head">
+            <div>
+              <span class="section-kicker">MY COUPONS</span>
+              <h2>我的卡包</h2>
+            </div>
+            <span class="coupon-count">{{ coupons.length }} 张</span>
+          </div>
+          <div v-if="!coupons.length" class="empty-panel coupon-empty">
+            <BadgePercent :size="34" />
+            <h3>卡包还是空的</h3>
+            <p>上面有可领取的影院优惠，先收下一张。</p>
+          </div>
+          <div v-else class="wallet-grid">
+            <article
+              v-for="coupon in coupons"
+              :key="coupon.claimId"
+              class="wallet-coupon"
+              :class="coupon.status.toLowerCase()"
+            >
+              <div class="wallet-value">
+                <strong>{{ money(coupon.discountAmount) }}</strong>
+                <span>满 {{ money(coupon.minSpend) }} 可用</span>
+              </div>
+              <div class="wallet-info">
+                <h3>{{ coupon.name }}</h3>
+                <p>{{ coupon.cinemaName }}</p>
+                <span>{{ couponStatusText[coupon.status] || coupon.status }}</span>
+              </div>
+              <span class="wallet-expiry">{{ shortDate(coupon.endsAt) }} 到期</span>
+            </article>
+          </div>
+        </section>
       </div>
     </template>
   </div>

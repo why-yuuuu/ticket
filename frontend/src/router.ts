@@ -29,6 +29,11 @@ const router = createRouter({
       name: 'ops',
       component: () => import('./views/OpsView.vue'),
     },
+    {
+      path: '/reviews',
+      name: 'reviews',
+      component: () => import('./views/ReviewsView.vue'),
+    },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

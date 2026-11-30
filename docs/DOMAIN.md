@@ -10,6 +10,8 @@
 | booking | 占座、订单、订单项 |
 | payment | 模拟支付、回调、退款 |
 | ticketing | 出票、取票码、检票 |
+| coupon | 券模板、领券、锁券、核销抵扣 |
+| review | 核销票点评与评分聚合 |
 | analytics | 票房与上座率查询 |
 | recommendation | 只读推荐能力，后续接入 AI |
 
@@ -33,6 +35,11 @@ erDiagram
     TICKET_ORDER ||--o{ PAYMENT : paid_by
     ORDER_ITEM ||--o| TICKET : issues
     TICKET ||--o{ CHECKIN : checked_by
+    CINEMA ||--o{ COUPON_TEMPLATE : issues
+    COUPON_TEMPLATE ||--o{ COUPON_CLAIM : claimed_as
+    USER ||--o{ COUPON_CLAIM : owns
+    COUPON_CLAIM ||--o{ TICKET_ORDER : discounts
+    TICKET ||--o| MOVIE_REVIEW : reviewed_by
 ```
 
 ## 3. 表设计
@@ -108,7 +115,8 @@ erDiagram
 
 - `id`、`order_no`（唯一）、`user_id`、`screening_id`
 - `status`
-- `total_amount`（分）
+- `original_amount`、`discount_amount`、`total_amount`（分）
+- `coupon_claim_id`（可空，引用领取记录；不唯一，因为取消后的同一张券可以复用于新订单）
 - `expires_at`
 - `paid_at`、`closed_at`
 - `idempotency_key`（用户提交维度的唯一键）
@@ -138,6 +146,35 @@ erDiagram
 - `id`、`ticket_id`、`operator_id`、`cinema_id`
 - `checked_at`、`result`
 
+### 优惠券
+
+`coupon_template`
+
+- `id`、`cinema_id`、`name`
+- `discount_amount`、`min_spend`（分）
+- `total_stock`、`remaining_stock`
+- `starts_at`、`ends_at`、`status`
+- `created_by`、创建/更新时间
+- 检查约束：面额大于 0、库存非负且不超过总量
+
+`coupon_claim`
+
+- `id`、`coupon_template_id`、`user_id`
+- `status`：AVAILABLE / LOCKED / USED
+- `claimed_at`、`used_at`
+- 唯一约束：`(user_id, coupon_template_id)`，保证个人限领
+
+### 观后感
+
+`movie_review`
+
+- `id`、`ticket_id`（唯一）、`user_id`、`movie_id`、`cinema_id`
+- `rating`（1-5）、`content`（最多 1000 字）、`status`
+- `created_at`、`updated_at`
+- 索引：影片 + 状态 + 创建时间，影院 + 状态 + 创建时间，用户 + 创建时间
+
+`movie_review.ticket_id` 是业务事实来源：只有已核销票券可以写入，且一张票只能形成一条点评。
+
 ### 推荐预留
 
 `recommendation_request`
@@ -164,6 +201,24 @@ erDiagram
 2. 回调在唯一约束和订单状态条件更新下处理。
 3. 先落支付成功事实，再出票；出票使用订单项唯一约束防重。
 4. 任何重复回调直接返回成功，不重复改变业务状态。
+
+### 优惠券
+
+1. 运营发券时写入模板，并把剩余库存同步到 `coupon:stock:{templateId}`。
+2. 领券先用 Redis Lua 原子检查库存和个人领取集合，避免高并发下大量请求穿透到 MySQL。
+3. Lua 通过后执行 `remaining_stock > 0` 条件扣减并插入领取记录；数据库唯一约束仍负责最终限领。
+4. 任一步失败会补偿 Redis 库存和领取集合；MySQL 仍是事实来源。
+5. 下单时把券从 `AVAILABLE` 条件更新为 `LOCKED`，订单保存原价、优惠额和实付额。
+6. 支付成功把券改为 `USED`；取消或超时关单把 `LOCKED` 退回 `AVAILABLE`，不返还券池库存。
+
+同一张券可以随历史取消订单保留引用，再由新订单复用；真正的单次使用由 `coupon_claim.status` 条件更新保证，而不是订单表唯一索引。
+
+### 点评
+
+1. 发布前校验票券属于当前用户且状态为 `USED`。
+2. 写入时依赖 `ticket_id` 唯一约束阻止重复评价。
+3. 列表按影片/影院筛选后分页，并在同一查询条件下计算平均分与 1-5 星分布。
+4. 点评不修改订单、支付或票券状态，只消费已核销事实。
 
 ### 检票
 
@@ -193,4 +248,6 @@ erDiagram
 - WebSocket 座位变化广播。
 - 退款和真实第三方支付。
 - 推荐日志写入。表已预留，当前规则接口尚未落日志。
+- 优惠券叠加、转赠、退款返券与过期清理任务。
+- 点评回复、点赞、举报和图片上传。
 

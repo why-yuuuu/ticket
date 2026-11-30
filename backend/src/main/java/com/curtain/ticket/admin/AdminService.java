@@ -110,7 +110,7 @@ public class AdminService {
                     List<OrderItem> items = orderItemMapper.selectList(
                             Wrappers.<OrderItem>lambdaQuery().eq(OrderItem::getOrderId, order.id()));
                     return new AdminOrderView(order.orderNo(), order.screeningId(), order.status(),
-                            order.totalAmount(), order.contactName(),
+                            order.originalAmount(), order.discountAmount(), order.totalAmount(), order.contactName(),
                             items.stream().map(OrderItem::getSeatLabel).toList(),
                             order.paidAt() == null ? null : order.paidAt().toString());
                 }).toList();
@@ -136,6 +136,8 @@ public class AdminService {
             String orderNo,
             long screeningId,
             String status,
+            int originalAmount,
+            int discountAmount,
             int totalAmount,
             String contactName,
             List<String> seats,

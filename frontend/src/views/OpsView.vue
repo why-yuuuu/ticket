@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
   Banknote,
   CalendarDays,
@@ -7,13 +7,14 @@ import {
   KeyRound,
   LoaderCircle,
   MapPin,
+  Percent,
   ScanLine,
   TicketCheck,
   UsersRound,
 } from 'lucide-vue-next'
 import { api } from '../api'
 import { apiError } from '../api/http'
-import type { AdminOrder, Cinema, Dashboard } from '../api/types'
+import type { AdminOrder, Cinema, CouponTemplate, Dashboard } from '../api/types'
 import { localDate, money } from '../lib/format'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
@@ -34,6 +35,16 @@ const pickupCode = ref('')
 const checkinLoading = ref(false)
 const checkinResult = ref('')
 const checkinError = ref('')
+const couponTemplates = ref<CouponTemplate[]>([])
+const couponError = ref('')
+const couponSaving = ref(false)
+const couponForm = reactive({
+  name: '',
+  discountAmount: 12,
+  minSpend: 58,
+  totalStock: 100,
+  days: 14,
+})
 
 const canCheckin = computed(() => auth.user?.roles.includes('CINEMA_ADMIN') ?? false)
 
@@ -57,17 +68,57 @@ async function loadDashboard() {
   dataLoading.value = true
   error.value = ''
   try {
-    const [stats, orderList] = await Promise.all([
+    const [stats, orderList, couponList] = await Promise.all([
       api.dashboard(selectedCinema.value, selectedDate.value),
       api.adminOrders(selectedCinema.value, selectedDate.value),
+      api.adminCoupons(selectedCinema.value),
     ])
     dashboard.value = stats
     orders.value = orderList
+    couponTemplates.value = couponList
   } catch (err) {
     error.value = apiError(err)
   } finally {
     dataLoading.value = false
   }
+}
+
+async function createCoupon() {
+  if (!selectedCinema.value) return
+  if (!couponForm.name.trim() || couponForm.discountAmount <= 0 || couponForm.totalStock <= 0) {
+    couponError.value = '请填写券名称、优惠金额和库存'
+    return
+  }
+  const starts = new Date()
+  const ends = new Date(starts)
+  ends.setDate(ends.getDate() + couponForm.days)
+  couponSaving.value = true
+  couponError.value = ''
+  try {
+    await api.createCoupon(selectedCinema.value, {
+      name: couponForm.name.trim(),
+      discountAmount: Math.round(couponForm.discountAmount * 100),
+      minSpend: Math.round(couponForm.minSpend * 100),
+      totalStock: couponForm.totalStock,
+      startsAt: isoLocal(starts),
+      endsAt: isoLocal(ends),
+    })
+    couponForm.name = ''
+    ui.toast('优惠券已发布', 'success')
+    couponTemplates.value = await api.adminCoupons(selectedCinema.value)
+  } catch (err) {
+    couponError.value = apiError(err)
+  } finally {
+    couponSaving.value = false
+  }
+}
+
+function isoLocal(value: Date) {
+  const pad = (part: number) => String(part).padStart(2, '0')
+  return (
+    `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}` +
+    `T${pad(value.getHours())}:${pad(value.getMinutes())}:${pad(value.getSeconds())}`
+  )
 }
 
 async function checkin() {
@@ -103,7 +154,7 @@ watch([selectedCinema, selectedDate], loadDashboard)
     <div v-else-if="loading" class="page-loading">
       <LoaderCircle class="spin" :size="24" />
     </div>
-    <section v-else-if="!cinemas.length" class="account-guest">
+    <section v-else-if="!loading && !cinemas.length" class="account-guest">
       <span class="account-guest-icon"><KeyRound :size="28" /></span>
       <h1>当前账号没有影院权限</h1>
       <p>请使用影院运营演示账号，或为账号分配影院范围。</p>
@@ -175,7 +226,10 @@ watch([selectedCinema, selectedDate], loadDashboard)
                 <strong>{{ order.orderNo.slice(-8) }}</strong>
                 <span>{{ order.contactName }} · {{ order.seats.join('、') }}</span>
               </div>
-              <span class="ops-order-amount">{{ money(order.totalAmount) }}</span>
+              <span class="ops-order-amount">
+                {{ money(order.totalAmount) }}
+                <small v-if="order.discountAmount">券减 {{ money(order.discountAmount) }}</small>
+              </span>
               <span class="mini-status">{{ order.status }}</span>
             </div>
           </div>
@@ -224,6 +278,65 @@ watch([selectedCinema, selectedDate], loadDashboard)
           </div>
         </section>
       </div>
+
+      <section class="ops-panel coupon-admin-panel">
+        <div class="panel-head coupon-panel-head">
+          <div>
+            <span class="section-kicker">COUPON CAMPAIGNS</span>
+            <h2>优惠券活动</h2>
+            <p>为本影院发券；领取库存由 Redis 预占、MySQL 条件扣减共同保护。</p>
+          </div>
+          <Percent :size="21" />
+        </div>
+        <div class="coupon-admin-grid">
+          <form class="coupon-form" @submit.prevent="createCoupon">
+            <label class="field">
+              <span>活动名称</span>
+              <input v-model.trim="couponForm.name" maxlength="80" placeholder="例如：周末观影立减" />
+            </label>
+            <div class="coupon-form-row">
+              <label class="field">
+                <span>立减金额（元）</span>
+                <input v-model.number="couponForm.discountAmount" inputmode="decimal" type="number" min="1" step="1" />
+              </label>
+              <label class="field">
+                <span>使用门槛（元）</span>
+                <input v-model.number="couponForm.minSpend" inputmode="decimal" type="number" min="0" step="1" />
+              </label>
+            </div>
+            <div class="coupon-form-row">
+              <label class="field">
+                <span>发放库存</span>
+                <input v-model.number="couponForm.totalStock" inputmode="numeric" type="number" min="1" />
+              </label>
+              <label class="field">
+                <span>有效天数</span>
+                <input v-model.number="couponForm.days" inputmode="numeric" type="number" min="1" max="90" />
+              </label>
+            </div>
+            <p v-if="couponError" class="form-error">{{ couponError }}</p>
+            <button class="btn btn-primary" :disabled="couponSaving" type="submit">
+              <LoaderCircle v-if="couponSaving" class="spin" :size="16" />
+              {{ couponSaving ? '发布中' : '发布优惠券' }}
+            </button>
+          </form>
+
+          <div class="coupon-admin-list">
+            <div v-if="!couponTemplates.length" class="ops-empty">还没有优惠券活动</div>
+            <article v-for="template in couponTemplates" :key="template.id" class="admin-coupon-row">
+              <div class="admin-coupon-value">{{ money(template.discountAmount) }}</div>
+              <div>
+                <strong>{{ template.name }}</strong>
+                <span>满 {{ money(template.minSpend) }} 可用</span>
+              </div>
+              <div class="admin-coupon-stock">
+                <strong>{{ template.remainingStock }}</strong>
+                <span>/ {{ template.totalStock }} 张</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
     </template>
   </div>
 </template>

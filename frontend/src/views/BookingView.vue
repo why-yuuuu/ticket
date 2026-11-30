@@ -9,13 +9,22 @@ import {
   Film,
   LoaderCircle,
   MapPin,
+  Percent,
   ShieldCheck,
   TicketCheck,
   UserRound,
 } from 'lucide-vue-next'
 import { api } from '../api'
 import { apiError } from '../api/http'
-import type { Cinema, HoldResult, Movie, Order, Screening, Seat } from '../api/types'
+import type {
+  Cinema,
+  HoldResult,
+  Movie,
+  MyCoupon,
+  Order,
+  Screening,
+  Seat,
+} from '../api/types'
 import { fullDateTime, money } from '../lib/format'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
@@ -39,6 +48,8 @@ const paying = ref(false)
 const error = ref('')
 const successTickets = ref(0)
 const issuedTickets = ref<{ ticketNo: string; pickupCode: string }[]>([])
+const coupons = ref<MyCoupon[]>([])
+const selectedCouponId = ref<number | null>(null)
 const now = ref(Date.now())
 let clock: number | undefined
 
@@ -59,6 +70,13 @@ const selectedSeats = computed(() =>
 )
 const selectedTotal = computed(() =>
   selectedSeats.value.reduce((sum, seat) => sum + seat.price, 0),
+)
+const originalTotal = computed(() => hold.value?.totalAmount ?? selectedTotal.value)
+const selectedCoupon = computed(
+  () => coupons.value.find((coupon) => coupon.claimId === selectedCouponId.value) ?? null,
+)
+const payableTotal = computed(() =>
+  Math.max(0, originalTotal.value - (selectedCoupon.value?.discountAmount ?? 0)),
 )
 const rows = computed(() => {
   const result: { row: number; seats: Seat[] }[] = []
@@ -133,6 +151,10 @@ async function lockSeats() {
     )
     form.contactName = form.contactName || auth.user?.nickname || ''
     form.contactPhone = form.contactPhone || auth.user?.phone || ''
+    if (screening.value) {
+      coupons.value = await api.availableCoupons(screening.value.cinemaId)
+      selectedCouponId.value = null
+    }
     await refreshSeats()
     ui.toast('座位已为你保留 10 分钟', 'success')
   } catch (err) {
@@ -157,6 +179,7 @@ async function submitOrder() {
       contactName: form.contactName.trim(),
       contactPhone: form.contactPhone,
       idempotencyKey: crypto.randomUUID(),
+      couponClaimId: selectedCouponId.value ?? undefined,
     })
     await refreshSeats()
     ui.toast('订单已创建，请完成支付', 'success')
@@ -359,8 +382,44 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="summary-total">
-            <span>合计</span>
-            <strong>{{ money(hold?.totalAmount ?? selectedTotal) }}</strong>
+            <span>{{ order ? '实付' : '合计' }}</span>
+            <div>
+              <del v-if="order?.discountAmount"> {{ money(order.originalAmount) }} </del>
+              <strong>{{ money(order?.totalAmount ?? payableTotal) }}</strong>
+            </div>
+          </div>
+          <div v-if="order?.discountAmount" class="summary-discount">
+            <Percent :size="13" />
+            已优惠 {{ money(order.discountAmount) }}
+          </div>
+
+          <div v-if="hold && !order && coupons.length" class="summary-section coupon-picker">
+            <div class="summary-label"><span>优惠券</span></div>
+            <button
+              v-for="coupon in coupons"
+              :key="coupon.claimId"
+              class="coupon-option"
+              :class="{
+                active: selectedCouponId === coupon.claimId,
+                disabled: originalTotal < coupon.minSpend,
+              }"
+              :disabled="originalTotal < coupon.minSpend"
+              @click="selectedCouponId = coupon.claimId"
+            >
+              <span class="coupon-option-value">{{ money(coupon.discountAmount) }}</span>
+              <span>
+                <strong>{{ coupon.name }}</strong>
+                <small>满 {{ money(coupon.minSpend) }} 可用</small>
+              </span>
+              <Check v-if="selectedCouponId === coupon.claimId" :size="15" />
+            </button>
+            <button
+              v-if="selectedCouponId"
+              class="coupon-clear"
+              @click="selectedCouponId = null"
+            >
+              不使用优惠券
+            </button>
           </div>
 
           <p v-if="error" class="form-error">{{ error }}</p>

@@ -26,7 +26,7 @@ public class OrderController {
     @PostMapping("/orders")
     public OrderService.OrderView create(@Valid @RequestBody CreateOrderRequest request) {
         return orderService.create(CurrentUser.id(), request.holdToken(), request.contactName(),
-                request.contactPhone(), request.idempotencyKey());
+                request.contactPhone(), request.idempotencyKey(), request.couponClaimId());
     }
 
     @GetMapping("/orders/{orderNo}")
@@ -52,7 +52,8 @@ public class OrderController {
             @NotBlank(message = "联系电话不能为空")
             @Pattern(regexp = "^1\\d{10}$", message = "联系电话格式不正确")
             String contactPhone,
-            @NotBlank(message = "幂等键不能为空") String idempotencyKey) {
+            @NotBlank(message = "幂等键不能为空") String idempotencyKey,
+            Long couponClaimId) {
     }
 }
 

@@ -34,5 +34,6 @@ public class Ticket {
     public String pickupCode() { return pickupCode; }
     public String status() { return status; }
     public LocalDateTime issuedAt() { return issuedAt; }
+    public LocalDateTime usedAt() { return usedAt; }
 }
 

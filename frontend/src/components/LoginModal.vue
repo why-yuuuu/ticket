@@ -12,6 +12,7 @@ const mode = ref<'login' | 'register'>('login')
 const loading = ref(false)
 const showPassword = ref(false)
 const error = ref('')
+const demoLoginEnabled = ref(false)
 const form = reactive({
   phone: '13800000001',
   password: '',
@@ -25,10 +26,15 @@ const demoAccounts = [
 
 watch(
   () => ui.loginOpen,
-  (open) => {
+  async (open) => {
     if (open) {
       error.value = ''
       loading.value = false
+      try {
+        demoLoginEnabled.value = (await api.authCapabilities()).demoLoginEnabled
+      } catch {
+        demoLoginEnabled.value = false
+      }
     }
   },
 )
@@ -136,7 +142,7 @@ async function quickLogin(phone: string) {
           </button>
         </form>
 
-        <template v-if="mode === 'login'">
+        <template v-if="mode === 'login' && demoLoginEnabled">
           <div class="demo-divider"><span>演示账号</span></div>
           <div class="demo-grid">
             <button

@@ -136,6 +136,10 @@ watch(selectedDate, loadScreenings)
               <TicketCheck :size="17" />
               查看场次
             </a>
+            <RouterLink :to="`/reviews?movieId=${movie.id}`" class="btn btn-ghost">
+              <Star :size="16" />
+              观众口碑
+            </RouterLink>
           </div>
         </div>
       </section>

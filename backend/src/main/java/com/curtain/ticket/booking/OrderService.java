@@ -2,6 +2,7 @@ package com.curtain.ticket.booking;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.curtain.ticket.common.api.BusinessException;
+import com.curtain.ticket.coupon.CouponService;
 import com.curtain.ticket.scheduling.Screening;
 import com.curtain.ticket.scheduling.ScreeningSeat;
 import com.curtain.ticket.scheduling.ScreeningSeatMapper;
@@ -22,18 +23,21 @@ public class OrderService {
     private final ScreeningSeatMapper seatMapper;
     private final ScreeningService screeningService;
     private final SeatHoldService seatHoldService;
+    private final CouponService couponService;
 
     public OrderService(
             TicketOrderMapper orderMapper,
             OrderItemMapper orderItemMapper,
             ScreeningSeatMapper seatMapper,
             ScreeningService screeningService,
-            SeatHoldService seatHoldService) {
+            SeatHoldService seatHoldService,
+            CouponService couponService) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.seatMapper = seatMapper;
         this.screeningService = screeningService;
         this.seatHoldService = seatHoldService;
+        this.couponService = couponService;
     }
 
     @Transactional
@@ -42,7 +46,8 @@ public class OrderService {
             String holdToken,
             String contactName,
             String contactPhone,
-            String idempotencyKey) {
+            String idempotencyKey,
+            Long couponClaimId) {
         TicketOrder previous = orderMapper.selectOne(
                 Wrappers.<TicketOrder>lambdaQuery()
                         .eq(TicketOrder::getUserId, userId)
@@ -68,12 +73,18 @@ public class OrderService {
             throw BusinessException.conflict("HOLD_INVALID", "占座状态已变化，请重新选座");
         }
 
-        int total = seats.stream().mapToInt(ScreeningSeat::getPrice).sum();
+        int originalAmount = seats.stream().mapToInt(ScreeningSeat::getPrice).sum();
+        CouponService.CouponApplication coupon =
+                couponService.lockForOrder(userId, couponClaimId, hold.screeningId(), originalAmount);
+        int total = originalAmount - coupon.discountAmount();
         TicketOrder order = new TicketOrder(
                 null,
                 orderNo(),
                 userId,
                 hold.screeningId(),
+                originalAmount,
+                coupon.discountAmount(),
+                coupon.claimId(),
                 "PENDING_PAYMENT",
                 total,
                 contactName,
@@ -85,10 +96,16 @@ public class OrderService {
         try {
             orderMapper.insert(order);
         } catch (DuplicateKeyException ex) {
-            return view(orderMapper.selectOne(
+            couponService.release(userId, coupon.claimId());
+            TicketOrder duplicate = orderMapper.selectOne(
                     Wrappers.<TicketOrder>lambdaQuery()
                             .eq(TicketOrder::getUserId, userId)
-                            .eq(TicketOrder::getIdempotencyKey, idempotencyKey)));
+                            .eq(TicketOrder::getIdempotencyKey, idempotencyKey));
+            if (duplicate == null) {
+                throw BusinessException.conflict(
+                        "ORDER_CONCURRENTLY_CREATED", "订单正在创建，请稍后重试");
+            }
+            return view(duplicate);
         }
         for (ScreeningSeat seat : seats) {
             orderItemMapper.insert(new OrderItem(
@@ -131,12 +148,14 @@ public class OrderService {
         if (updated != 1) {
             throw BusinessException.conflict("ORDER_NOT_CANCELLABLE", "只有待支付订单可以取消");
         }
+        couponService.release(userId, order.couponClaimId());
         releaseSeatsForOrder(order);
     }
 
     @Transactional
     public void closeExpired(TicketOrder order) {
         if (orderMapper.close(order.id(), LocalDateTime.now()) == 1) {
+            couponService.release(order.userId(), order.couponClaimId());
             releaseSeatsForOrder(order);
         }
     }
@@ -159,7 +178,8 @@ public class OrderService {
     private OrderView view(TicketOrder order) {
         List<OrderItem> items = orderItemMapper.selectList(
                 Wrappers.<OrderItem>lambdaQuery().eq(OrderItem::getOrderId, order.id()));
-        return new OrderView(order.orderNo(), order.screeningId(), order.status(), order.totalAmount(),
+        return new OrderView(order.orderNo(), order.screeningId(), order.status(),
+                order.originalAmount(), order.discountAmount(), order.totalAmount(), order.couponClaimId(),
                 order.expiresAt().toString(), order.contactName(), order.contactPhone(),
                 items.stream().map(i -> new ItemView(i.seatLabel(), i.unitPrice())).toList());
     }
@@ -173,7 +193,10 @@ public class OrderService {
             String orderNo,
             Long screeningId,
             String status,
+            Integer originalAmount,
+            Integer discountAmount,
             Integer totalAmount,
+            Long couponClaimId,
             String expiresAt,
             String contactName,
             String contactPhone,

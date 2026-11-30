@@ -24,6 +24,7 @@
 | POST | `/auth/register` | 匿名 | 注册 |
 | POST | `/auth/login` | 匿名 | 登录并返回 JWT |
 | POST | `/auth/demo-login` | 匿名，默认关闭 | 本地演示登录 |
+| GET | `/auth/capabilities` | 匿名 | 前端探测演示登录是否开启 |
 | GET | `/me` | 登录 | 当前用户 |
 
 登录请求：
@@ -36,6 +37,16 @@
 ```
 
 `/auth/demo-login` 只在 `DEMO_LOGIN_ENABLED=true` 时开放，并要求请求密码等于本机环境变量 `DEMO_LOGIN_CREDENTIAL`。演示账号不保存可直接使用的公开密码。自行注册的账号会持久化 `USER` 角色。
+
+`/auth/capabilities` 返回：
+
+```json
+{
+  "demoLoginEnabled": false
+}
+```
+
+它只暴露是否开启演示登录，不返回凭据或账号密码。前端据此决定是否显示演示账号区。
 
 ## 3. 影片、影院、场次
 
@@ -97,13 +108,16 @@
   "holdToken": "hld_...",
   "contactName": "张三",
   "contactPhone": "13800000000",
-  "idempotencyKey": "01J8..."
+  "idempotencyKey": "01J8...",
+  "couponClaimId": 12
 }
 ```
 
-金额不接受客户端传入，由服务端按 `screening_seat.price` 汇总。`idempotencyKey` 在同一用户内唯一，重复请求返回已有订单。
+金额不接受客户端传入，由服务端按 `screening_seat.price` 汇总。`idempotencyKey` 在同一用户内唯一，重复请求返回已有订单。`couponClaimId` 可选；服务端校验券属于当前用户、适用于当前影院、仍在有效期且达到门槛后锁定券。响应包含 `originalAmount`、`discountAmount`、`totalAmount` 和 `couponClaimId`。
 
-订单状态：
+取消待支付订单会释放座位，并把 `LOCKED` 券退回 `AVAILABLE`；券池库存不增加。同一张券取消订单后可以再次用于新订单，支付成功后变为 `USED`，不能再用。
+
+交易订单状态：
 
 ```text
 PENDING_PAYMENT -> PAID -> TICKET_ISSUED
@@ -112,6 +126,8 @@ PENDING_PAYMENT -> PAID -> TICKET_ISSUED
                             USED
 PENDING_PAYMENT -> CLOSED
 ```
+
+这里的 `USED` 是订单随票券核销后的汇总状态，与优惠券自身的 `USED` 是两个不同实体的状态。
 
 ## 6. 支付与回调
 
@@ -133,6 +149,48 @@ PENDING_PAYMENT -> CLOSED
   ]
 }
 ```
+
+## 6.1 优惠券
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/coupons/offers?cinemaId=` | 匿名 | 当前可领取券 |
+| POST | `/coupons/{templateId}/claims` | 登录 | 抢券 |
+| GET | `/me/coupons` | 登录 | 我的卡包 |
+| GET | `/coupons/available?cinemaId=` | 登录 | 当前影院可用于下单的券 |
+
+抢券使用 Redis Lua 原子判断库存与个人是否已领，成功后再执行 MySQL 条件扣减并插入领取记录。失败会补偿 Redis 预扣。`(user_id, coupon_template_id)` 唯一约束保证一个用户对同一模板只能领取一次。
+
+券状态：
+
+```text
+AVAILABLE -> LOCKED -> USED
+     ^          |
+     +----------+  订单取消 / 超时关单
+```
+
+领券错误包括 `COUPON_SOLD_OUT`、`COUPON_ALREADY_CLAIMED`、`COUPON_NOT_ACTIVE`。下单用券错误包括 `COUPON_NOT_AVAILABLE`、`COUPON_WRONG_CINEMA`、`COUPON_MIN_SPEND`、`COUPON_EXPIRED`。
+
+## 6.2 观后感
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/reviews?movieId=&cinemaId=&page=&size=` | 匿名 | 分页点评与评分聚合 |
+| POST | `/reviews` | 登录 | 发布点评 |
+| GET | `/me/reviews` | 登录 | 我的点评 |
+| GET | `/me/reviewable-tickets` | 登录 | 可评价票券 |
+
+发布请求：
+
+```json
+{
+  "ticketNo": "TK...",
+  "rating": 5,
+  "content": "银幕和声音把这一段旅程托得很稳。"
+}
+```
+
+只接受本人且状态为 `USED` 的票券。`movie_review.ticket_id` 唯一约束保证一票一评；未核销返回 `409 TICKET_NOT_USED`，重复评价返回 `409 TICKET_ALREADY_REVIEWED`，评分不在 1-5 返回 `400 INVALID_RATING`。列表响应同时返回该筛选条件下的总数、星级分布和平均分。
 
 ## 7. 票券与检票
 
@@ -160,8 +218,25 @@ PENDING_PAYMENT -> CLOSED
 | GET | `/admin/my-cinemas` | 影院运营 | 当前账号可访问的影院 |
 | GET | `/admin/cinemas/{id}/orders` | CINEMA_ADMIN | 本影院订单 |
 | GET | `/admin/cinemas/{id}/dashboard` | CINEMA_ADMIN | 票房与上座率 |
+| GET | `/admin/cinemas/{id}/coupons` | CINEMA_ADMIN | 本影院券模板与剩余库存 |
+| POST | `/admin/cinemas/{id}/coupons` | CINEMA_ADMIN | 发布优惠券 |
 
 `dashboard` 返回 `screeningCount`、`soldSeatCount`、`revenueAmount`。影院运营必须存在 `cinema_admin` 映射，服务端按映射限制可访问影院。越权返回 `403 CINEMA_SCOPE_DENIED`。
+
+发券请求金额单位仍为分：
+
+```json
+{
+  "name": "周末观影立减",
+  "discountAmount": 1200,
+  "minSpend": 5800,
+  "totalStock": 100,
+  "startsAt": "2026-12-01T00:00:00",
+  "endsAt": "2026-12-15T00:00:00"
+}
+```
+
+发券与查询券列表都会校验 `CINEMA_ADMIN` 角色和该影院的 `cinema_admin` 范围。
 
 第一版暂未实现排片新增/编辑接口，排片由 Flyway 演示数据提供。
 
@@ -197,6 +272,8 @@ PENDING_PAYMENT -> CLOSED
 - 座位变化 WebSocket 推送。
 - 影院运营新增/编辑/下架排片。
 - 退款、真实支付、消息队列和短信通知。
+- 优惠券转赠、叠加、退款返券。
+- 点评点赞、回复、举报与图片上传。
 
 这些能力在路线图中单独列出，不应在简历或答辩中描述为已完成。
 

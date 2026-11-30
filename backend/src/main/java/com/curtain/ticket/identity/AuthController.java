@@ -50,6 +50,14 @@ public class AuthController {
         return authService.me(CurrentUser.id());
     }
 
+    @GetMapping("/auth/capabilities")
+    public AuthCapabilities capabilities() {
+        return new AuthCapabilities(demoLoginEnabled);
+    }
+
+    public record AuthCapabilities(boolean demoLoginEnabled) {
+    }
+
     public record RegisterRequest(
             @NotBlank(message = "手机号不能为空")
             @Pattern(regexp = "^1\\d{10}$", message = "手机号格式不正确")

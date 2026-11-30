@@ -37,6 +37,7 @@ mysql-data/
 redis-data/
 .local-mysql/
 .local-mysql*/
+artifacts/
 logs/
 tmp/
 

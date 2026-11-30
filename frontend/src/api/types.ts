@@ -63,6 +63,10 @@ export interface AuthResult {
   user: User
 }
 
+export interface AuthCapabilities {
+  demoLoginEnabled: boolean
+}
+
 export interface HoldResult {
   holdToken: string
   screeningId: number
@@ -80,7 +84,10 @@ export interface Order {
   orderNo: string
   screeningId: number
   status: string
+  originalAmount: number
+  discountAmount: number
   totalAmount: number
+  couponClaimId?: number
   expiresAt: string
   contactName: string
   contactPhone: string
@@ -132,6 +139,8 @@ export interface AdminOrder {
   orderNo: string
   screeningId: number
   status: string
+  originalAmount: number
+  discountAmount: number
   totalAmount: number
   contactName: string
   seats: string[]
@@ -148,4 +157,88 @@ export interface RecommendationResult {
   algorithmVersion: string
   reason: string
   movies: Movie[]
+}
+
+export interface CouponOffer {
+  id: number
+  cinemaId: number
+  cinemaName: string
+  name: string
+  discountAmount: number
+  minSpend: number
+  remainingStock: number
+  endsAt: string
+}
+
+export interface CouponClaim {
+  claimId: number
+  templateId: number
+  cinemaId: number
+  name: string
+  discountAmount: number
+  minSpend: number
+  status: 'AVAILABLE' | 'LOCKED' | 'USED' | 'EXPIRED'
+  endsAt: string
+}
+
+export interface MyCoupon {
+  claimId: number
+  templateId: number
+  name: string
+  cinemaName: string
+  discountAmount: number
+  minSpend: number
+  status: 'AVAILABLE' | 'LOCKED' | 'USED' | 'EXPIRED'
+  endsAt: string
+}
+
+export interface CouponTemplate {
+  id: number
+  name: string
+  discountAmount: number
+  minSpend: number
+  totalStock: number
+  remainingStock: number
+  startsAt: string
+  endsAt: string
+  status: string
+}
+
+export interface ReviewTicket {
+  ticketNo: string
+  movieId: number
+  movieTitle: string
+  cinemaName: string
+  startsAt: string
+}
+
+export interface MovieReview {
+  id: number
+  movieId: number
+  cinemaId: number
+  movieTitle: string
+  cinemaName: string
+  nickname: string
+  rating: number
+  content: string
+  createdAt: string
+  ticketNo?: string
+}
+
+export interface ReviewAggregate {
+  total: number
+  average: number
+  oneStar: number
+  twoStar: number
+  threeStar: number
+  fourStar: number
+  fiveStar: number
+}
+
+export interface ReviewPage {
+  items: MovieReview[]
+  total: number
+  page: number
+  size: number
+  aggregate: ReviewAggregate
 }

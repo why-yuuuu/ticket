@@ -7,6 +7,7 @@ import com.curtain.ticket.booking.TicketOrder;
 import com.curtain.ticket.booking.TicketOrderMapper;
 import com.curtain.ticket.common.api.BusinessException;
 import com.curtain.ticket.config.AppProperties;
+import com.curtain.ticket.coupon.CouponService;
 import com.curtain.ticket.scheduling.ScreeningSeatMapper;
 import com.curtain.ticket.ticketing.Ticket;
 import com.curtain.ticket.ticketing.TicketMapper;
@@ -30,6 +31,7 @@ public class PaymentService {
     private final TicketMapper ticketMapper;
     private final ScreeningSeatMapper seatMapper;
     private final AppProperties properties;
+    private final CouponService couponService;
 
     public PaymentService(
             TicketOrderMapper orderMapper,
@@ -37,13 +39,15 @@ public class PaymentService {
             PaymentMapper paymentMapper,
             TicketMapper ticketMapper,
             ScreeningSeatMapper seatMapper,
-            AppProperties properties) {
+            AppProperties properties,
+            CouponService couponService) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.paymentMapper = paymentMapper;
         this.ticketMapper = ticketMapper;
         this.seatMapper = seatMapper;
         this.properties = properties;
+        this.couponService = couponService;
     }
 
     @Transactional
@@ -135,6 +139,7 @@ public class PaymentService {
             }
             throw BusinessException.conflict("ORDER_NOT_PAYABLE", "订单状态已变化");
         }
+        couponService.markUsed(order.userId(), order.couponClaimId());
         List<OrderItem> items = orderItemMapper.selectList(
                 Wrappers.<OrderItem>lambdaQuery().eq(OrderItem::getOrderId, order.id()));
         if (items.isEmpty()) {

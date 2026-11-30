@@ -1,0 +1,21 @@
+CREATE TABLE movie_review (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    ticket_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    movie_id BIGINT NOT NULL,
+    cinema_id BIGINT NOT NULL,
+    rating TINYINT NOT NULL,
+    content VARCHAR(1000) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_review_ticket FOREIGN KEY (ticket_id) REFERENCES ticket(id),
+    CONSTRAINT fk_review_user FOREIGN KEY (user_id) REFERENCES app_user(id),
+    CONSTRAINT fk_review_movie FOREIGN KEY (movie_id) REFERENCES movie(id),
+    CONSTRAINT fk_review_cinema FOREIGN KEY (cinema_id) REFERENCES cinema(id),
+    CONSTRAINT chk_review_rating CHECK (rating BETWEEN 1 AND 5),
+    UNIQUE KEY uk_review_ticket (ticket_id),
+    INDEX idx_review_movie_created (movie_id, status, created_at),
+    INDEX idx_review_cinema_created (cinema_id, status, created_at),
+    INDEX idx_review_user_created (user_id, created_at)
+);

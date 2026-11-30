@@ -44,6 +44,9 @@ function logout() {
           >
             我的票夹
           </RouterLink>
+          <RouterLink to="/reviews" :class="{ active: route.path === '/reviews' }">
+            观影口碑
+          </RouterLink>
           <RouterLink
             v-if="canOperate"
             to="/ops"
