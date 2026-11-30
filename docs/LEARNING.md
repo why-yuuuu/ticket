@@ -29,7 +29,7 @@ $env:DEMO_LOGIN_ENABLED='true'
 $env:DEMO_LOGIN_CREDENTIAL='replace-with-a-local-demo-credential'
 ```
 
-然后运行后端，并在登录框密码处输入同一个本机凭据。凭据不会进入前端源码或提交记录。
+然后运行后端，并在登录框密码处输入同一个本机凭据。凭据不会进入前端源码或提交记录。修改凭据后需要重启后端，环境变量不会注入已在运行的 Java 进程。
 
 启动基础设施：
 

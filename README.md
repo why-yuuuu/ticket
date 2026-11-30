@@ -54,13 +54,15 @@ MySQL 映射到 `3307`，Redis 映射到 `6379`。若本机没有 Docker，可�
 
 ### 2. 启动后端
 
-把 `.env` 中的占位密码换成仅用于本机的随机值，然后运行：
+把 `.env` 中的占位密码换成仅用于本机的随机值。需要体验演示登录时，在同一个 PowerShell 窗口先设置一次这次会话专用的凭据：
 
 ```powershell
+$env:DEMO_LOGIN_ENABLED = 'true'
+$env:DEMO_LOGIN_CREDENTIAL = '<这次本地演示使用的临时凭据>'
 .\scripts\run-backend.ps1
 ```
 
-脚本会读取被 `.gitignore` 忽略的 `.env`，并启动后端。首次启动会执行 Flyway，建表并写入演示数据与本地演示账号。
+脚本会读取被 `.gitignore` 忽略的 `.env`，并启动后端。首次启动会执行 Flyway，建表并写入演示数据与本地演示账号。每次修改 `DEMO_LOGIN_CREDENTIAL` 后都要重启后端；旧进程不会热加载环境变量。
 
 - 后端：<http://localhost:8080>
 - Swagger：<http://localhost:8080/swagger-ui.html>
@@ -87,7 +89,7 @@ npm run dev
 | `13800000001` | 观众 | 浏览、选座、购票、票夹 |
 | `13800000002` | 影院运营 | 影院 1-3 的看板、订单与核销 |
 
-在启动后端前，仅对当前 PowerShell 进程设置 `DEMO_LOGIN_ENABLED=true` 和 `DEMO_LOGIN_CREDENTIAL`。在登录框密码处输入同一个本机凭据，再点击角色按钮。凭据只存在当前终端和进程环境中，不写入源码、文档或提交记录。自行注册的账号继续通过普通登录接口进入。
+在启动后端前，仅对当前 PowerShell 进程设置 `DEMO_LOGIN_ENABLED=true` 和 `DEMO_LOGIN_CREDENTIAL`。在登录框密码处输入同一个本机凭据，再点击角色按钮。凭据只存在当前终端和进程环境中，不写入源码、文档或提交记录。自行注册的账号继续通过普通登录接口进入。若启动时没有设置凭据，登录框不会显示演示账号按钮，这是预期行为。
 
 登录弹窗通过公开只读接口 `/auth/capabilities` 判断演示登录是否开启。未开启时不显示演示账号区，避免出现按钮存在但必然失败的误导；开启后才展示观众与影院运营两个快捷入口。密码框右侧的眼睛按钮可以显示或隐藏当前输入。
 
