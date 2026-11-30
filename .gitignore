@@ -1,0 +1,42 @@
+# Environment and credentials
+.env
+.env.*
+!.env.example
+*.local
+application-local.yml
+application-secret.yml
+*.key
+*.pem
+*.p12
+*.jks
+
+# Java / Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.log
+hs_err_pid*
+
+# Frontend
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# IDE and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Runtime data
+mysql-data/
+redis-data/
+.local-mysql/
+.local-mysql*/
+logs/
+tmp/
+

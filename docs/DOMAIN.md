@@ -1,0 +1,196 @@
+# 领域模型与数据库设计
+
+## 1. 限界上下文
+
+| 上下文 | 职责 |
+| --- | --- |
+| identity | 用户、角色、权限、登录 |
+| catalog | 影片、影院、影厅、座位模板 |
+| scheduling | 场次、场次座位快照、排片 |
+| booking | 占座、订单、订单项 |
+| payment | 模拟支付、回调、退款 |
+| ticketing | 出票、取票码、检票 |
+| analytics | 票房与上座率查询 |
+| recommendation | 只读推荐能力，后续接入 AI |
+
+## 2. 关键实体
+
+```mermaid
+erDiagram
+    USER ||--o{ USER_ROLE : has
+    ROLE ||--o{ ROLE_PERMISSION : grants
+    PERMISSION ||--o{ ROLE_PERMISSION : contains
+    CINEMA ||--o{ HALL : owns
+    HALL ||--o{ HALL_SEAT : templates
+    MOVIE ||--o{ SCREENING : screened_in
+    HALL ||--o{ SCREENING : hosts
+    SCREENING ||--o{ SCREENING_SEAT : snapshots
+    HALL_SEAT ||--o{ SCREENING_SEAT : instantiates
+    USER ||--o{ TICKET_ORDER : places
+    SCREENING ||--o{ TICKET_ORDER : receives
+    TICKET_ORDER ||--o{ ORDER_ITEM : contains
+    SCREENING_SEAT ||--o{ ORDER_ITEM : sold_as
+    TICKET_ORDER ||--o{ PAYMENT : paid_by
+    ORDER_ITEM ||--o| TICKET : issues
+    TICKET ||--o{ CHECKIN : checked_by
+```
+
+## 3. 表设计
+
+### 身份与权限
+
+`app_user`
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | bigint PK | 用户 ID |
+| phone | varchar(20) unique | 手机号 |
+| password_hash | varchar(100) | BCrypt |
+| nickname | varchar(50) | 昵称 |
+| status | varchar(20) | ACTIVE / DISABLED |
+| created_at, updated_at | datetime | UTC |
+
+`role`、`permission`、`user_role`、`role_permission` 构成 RBAC。影院运营的数据范围由 `cinema_admin` 关联表表达，不把 `cinema_id` 硬编码进用户表。
+
+### 影片与影院
+
+`movie`
+
+- `id`、`title`、`original_title`
+- `poster_url`、`backdrop_url`、`synopsis`
+- `duration_minutes`、`release_date`、`rating`
+- `status`：COMING_SOON / SHOWING / ENDED
+
+`cinema`
+
+- `id`、`city_code`、`name`、`address`
+- `longitude`、`latitude`（用于附近影院）
+- `phone`、`status`
+
+`hall`
+
+- `id`、`cinema_id`、`name`、`seat_rows`、`seat_columns`
+- `screen_type`：STANDARD / IMAX / DOLBY
+
+`hall_seat`
+
+- `id`、`hall_id`、`row_no`、`column_no`、`seat_label`
+- `seat_type`：NORMAL / COUPLE / ACCESSIBLE
+- `enabled`
+- 唯一约束：`(hall_id, row_no, column_no)`
+
+### 排片与场次座位
+
+`screening`
+
+- `id`、`movie_id`、`cinema_id`、`hall_id`
+- `starts_at`、`ends_at`、`language`、`format`
+- `base_price`、`status`
+- 索引：`(cinema_id, starts_at)`、`(movie_id, starts_at)`
+
+`screening_seat`
+
+- `id`
+- `screening_id`、`hall_seat_id`
+- `row_no`、`column_no`、`seat_label`（快照，避免模板修改影响历史订单）
+- `price`
+- `status`：AVAILABLE / HELD / SOLD / DISABLED
+- `hold_token`、`hold_expires_at`
+- `version`
+- 唯一约束：`(screening_id, hall_seat_id)`
+- 索引：`(screening_id, status)`
+
+> 为什么拆模板和快照：影厅装修或调价后，历史场次仍必须保留当时的座位布局与价格。直接修改模板会污染已售订单。
+
+### 订单
+
+`ticket_order`
+
+- `id`、`order_no`（唯一）、`user_id`、`screening_id`
+- `status`
+- `total_amount`（分）
+- `expires_at`
+- `paid_at`、`closed_at`
+- `idempotency_key`（用户提交维度的唯一键）
+
+`order_item`
+
+- `id`、`order_id`、`screening_seat_id`
+- `seat_label`、`unit_price`
+- 唯一约束：`(order_id, screening_seat_id)`
+
+### 支付、票券与检票
+
+`payment`
+
+- `id`、`order_id`、`provider`、`provider_trade_no`（唯一）
+- `amount`、`status`、`paid_at`
+
+`ticket`
+
+- `id`、`order_item_id`（唯一）、`screening_id`、`user_id`
+- `ticket_no`（唯一）、`pickup_code`（唯一）
+- `status`：ISSUED / USED / VOID
+- `issued_at`、`used_at`
+
+`checkin`
+
+- `id`、`ticket_id`、`operator_id`、`cinema_id`
+- `checked_at`、`result`
+
+### 推荐预留
+
+`recommendation_request`
+
+- 记录匿名或登录用户的只读推荐请求。
+- 保存筛选条件、返回的影片 ID 列表、算法版本和耗时。
+- 不保存支付信息，不允许直接产生订单副作用。
+
+## 4. 一致性策略
+
+### 锁座
+
+1. 校验场次可售、座位属于该场次且状态可售。
+2. 使用 Redisson 的 `seat-lock:{screeningId}` 锁串行化同一场次的锁座事务。
+3. MySQL 以 `status = 'AVAILABLE'` 条件更新为 `HELD`，并写入持有 token 和过期时间。
+4. 任一座位更新失败则回滚整笔占座，并在新事务中释放已写 token。
+5. 支付/取消后释放；定时任务扫描过期订单和占座并恢复。
+
+一次请求会锁定多个座位，需要在同一临界区完成多条数据库条件更新，因此使用场次锁比逐座位脚本更直观。数据库条件更新仍是防止超卖的最终事实防线。当前实现不使用 Redis Lua。
+
+### 支付
+
+1. 创建支付单时写入业务幂等键。
+2. 回调在唯一约束和订单状态条件更新下处理。
+3. 先落支付成功事实，再出票；出票使用订单项唯一约束防重。
+4. 任何重复回调直接返回成功，不重复改变业务状态。
+
+### 检票
+
+`UPDATE ticket SET status = 'USED' WHERE id = ? AND status = 'ISSUED'` 受影响行数为 1 才记录核销成功。
+
+### 影院数据范围
+
+角色权限与影院范围分开建模：
+
+- `user_role` 决定账号是否拥有运营、检票或平台管理角色。
+- `cinema_admin` 决定非平台账号能访问哪些影院。
+- 控制器使用方法级角色校验，服务层再次校验影院归属。
+
+这样避免把 `cinema_id` 直接写进用户表，也支持一个运营账号管理多家影院。
+
+## 5. 索引与约束原则
+
+- 所有金额使用 `bigint` 或 `int` 分。
+- 所有对外编号唯一并有索引。
+- 订单、票券、支付回调均有数据库唯一约束，不能只靠应用判断。
+- 高频查询按“影院 + 时间”“影片 + 时间”“场次 + 状态”建组合索引。
+- 不在第一版引入逻辑删除；使用明确状态字段。
+
+## 6. 当前未实现
+
+- 排片新增、编辑、下架，以及影厅座位模板在线编辑。
+- WebSocket 座位变化广播。
+- 退款和真实第三方支付。
+- 推荐日志写入。表已预留，当前规则接口尚未落日志。
+

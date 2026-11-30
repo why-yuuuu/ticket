@@ -1,0 +1,321 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import {
+  CircleCheck,
+  CircleX,
+  Clock3,
+  CreditCard,
+  LoaderCircle,
+  MapPin,
+  QrCode,
+  Ticket as TicketIcon,
+} from 'lucide-vue-next'
+import { api } from '../api'
+import { apiError } from '../api/http'
+import type { Movie, Order, Screening, Ticket } from '../api/types'
+import {
+  fullDateTime,
+  money,
+  orderStatusText,
+  shortDate,
+  time,
+} from '../lib/format'
+import { useAuthStore } from '../stores/auth'
+import { useUiStore } from '../stores/ui'
+
+const auth = useAuthStore()
+const ui = useUiStore()
+const route = useRoute()
+const tab = ref<'orders' | 'tickets'>(route.query.tab === 'tickets' ? 'tickets' : 'orders')
+const orders = ref<Order[]>([])
+const tickets = ref<Ticket[]>([])
+const screenings = ref<Map<number, Screening>>(new Map())
+const movies = ref<Map<number, Movie>>(new Map())
+const loading = ref(true)
+const acting = ref('')
+const error = ref('')
+
+const visibleTickets = computed(() =>
+  tickets.value.filter((ticket) => ticket.status !== 'VOID'),
+)
+const upcoming = computed(() => orders.value.filter((order) => order.status === 'PENDING_PAYMENT'))
+const paidTotal = computed(() =>
+  tickets.value.reduce((sum, ticket) => {
+    const screening = screenings.value.get(ticket.screeningId)
+    return sum + (screening?.basePrice ?? 0)
+  }, 0),
+)
+
+async function load() {
+  if (!auth.isLoggedIn) {
+    loading.value = false
+    return
+  }
+  loading.value = true
+  error.value = ''
+  try {
+    const [orderList, ticketList] = await Promise.all([api.orders(), api.tickets()])
+    orders.value = orderList
+    tickets.value = ticketList
+
+    const screeningIds = [
+      ...new Set([
+        ...orderList.map((order) => order.screeningId),
+        ...ticketList.map((ticket) => ticket.screeningId),
+      ]),
+    ]
+    const loadedScreenings = await Promise.all(
+      screeningIds.map(async (id) => {
+        try {
+          return await api.screening(id)
+        } catch {
+          return null
+        }
+      }),
+    )
+    const screeningMap = new Map<number, Screening>()
+    loadedScreenings.forEach((item) => {
+      if (item) screeningMap.set(item.id, item)
+    })
+    screenings.value = screeningMap
+
+    const movieIds = [...new Set(Array.from(screeningMap.values()).map((item) => item.movieId))]
+    const loadedMovies = await Promise.all(
+      movieIds.map(async (id) => {
+        try {
+          return await api.movie(id)
+        } catch {
+          return null
+        }
+      }),
+    )
+    const movieMap = new Map<number, Movie>()
+    loadedMovies.forEach((item) => {
+      if (item) movieMap.set(item.id, item)
+    })
+    movies.value = movieMap
+  } catch (err) {
+    error.value = apiError(err)
+  } finally {
+    loading.value = false
+  }
+}
+
+function screeningOf(id: number) {
+  return screenings.value.get(id)
+}
+
+function movieOf(screeningId: number) {
+  const screening = screeningOf(screeningId)
+  return screening ? movies.value.get(screening.movieId) : undefined
+}
+
+async function pay(order: Order) {
+  acting.value = order.orderNo
+  try {
+    await api.pay(order.orderNo)
+    ui.toast('支付成功，票券已生成', 'success')
+    await load()
+    tab.value = 'tickets'
+  } catch (err) {
+    ui.toast(apiError(err), 'error')
+  } finally {
+    acting.value = ''
+  }
+}
+
+async function cancel(order: Order) {
+  acting.value = order.orderNo
+  try {
+    await api.cancelOrder(order.orderNo)
+    ui.toast('订单已取消，座位已释放')
+    await load()
+  } catch (err) {
+    ui.toast(apiError(err), 'error')
+  } finally {
+    acting.value = ''
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="account-view page page-top">
+    <section v-if="!auth.isLoggedIn" class="account-guest">
+      <span class="account-guest-icon"><TicketIcon :size="28" /></span>
+      <span class="section-kicker">YOUR TICKET POCKET</span>
+      <h1>登录后查看你的票夹</h1>
+      <p>订单、票券和取票码都会放在这里，随时可以回到影院。</p>
+      <button class="btn btn-primary" @click="ui.openLogin()">登录 / 注册</button>
+    </section>
+
+    <template v-else>
+      <header class="account-head">
+        <div class="profile-block">
+          <span class="profile-avatar">{{ auth.user?.nickname.slice(0, 1) }}</span>
+          <div>
+            <span class="section-kicker">MY CURTAIN</span>
+            <h1>{{ auth.user?.nickname }}</h1>
+            <p>{{ auth.user?.phone }} · {{ auth.user?.roles.join(' / ') }}</p>
+          </div>
+        </div>
+        <div class="profile-stats">
+          <div><strong>{{ tickets.length }}</strong><span>张票券</span></div>
+          <div><strong>{{ orders.length }}</strong><span>笔订单</span></div>
+          <div><strong>{{ money(paidTotal) }}</strong><span>累计观影</span></div>
+        </div>
+      </header>
+
+      <div v-if="upcoming.length" class="pending-banner">
+        <Clock3 :size="18" />
+        <span>有 {{ upcoming.length }} 笔订单待支付，请在占座有效期内完成。</span>
+        <button class="text-link" @click="tab = 'orders'">查看订单</button>
+      </div>
+
+      <div class="account-tabs">
+        <button :class="{ active: tab === 'orders' }" @click="tab = 'orders'">
+          我的订单
+          <span>{{ orders.length }}</span>
+        </button>
+        <button :class="{ active: tab === 'tickets' }" @click="tab = 'tickets'">
+          我的票券
+          <span>{{ tickets.length }}</span>
+        </button>
+      </div>
+
+      <div v-if="error" class="error-banner">{{ error }}</div>
+      <div v-if="loading" class="account-loading">
+        <div v-for="n in 2" :key="n" class="list-skeleton"></div>
+      </div>
+
+      <div v-else-if="tab === 'orders'">
+        <div v-if="!orders.length" class="empty-panel">
+          <TicketIcon :size="34" />
+          <h3>还没有订单</h3>
+          <p>挑一部想看的电影，给今晚留一个位置。</p>
+          <RouterLink to="/" class="btn btn-primary btn-sm">去看看热映</RouterLink>
+        </div>
+        <div v-else class="order-list">
+          <article v-for="order in orders" :key="order.orderNo" class="order-card">
+            <div class="order-main">
+              <div class="order-poster">
+                <img
+                  v-if="movieOf(order.screeningId)?.posterUrl"
+                  :src="movieOf(order.screeningId)?.posterUrl"
+                  :alt="movieOf(order.screeningId)?.title"
+                />
+              </div>
+              <div class="order-info">
+                <div class="order-title-row">
+                  <h3>{{ movieOf(order.screeningId)?.title || '电影票订单' }}</h3>
+                  <span class="order-status" :class="`status-${order.status.toLowerCase()}`">
+                    {{ orderStatusText[order.status] || order.status }}
+                  </span>
+                </div>
+                <p v-if="screeningOf(order.screeningId)">
+                  <MapPin :size="14" />
+                  幕间影城 ·
+                  {{ fullDateTime(screeningOf(order.screeningId)!.startsAt) }}
+                </p>
+                <div class="order-seats">
+                  <span v-for="item in order.items" :key="item.seatLabel">
+                    {{ item.seatLabel }}
+                  </span>
+                </div>
+                <div class="order-meta">
+                  <span>订单号 {{ order.orderNo }}</span>
+                  <span>联系人 {{ order.contactName }} · {{ order.contactPhone }}</span>
+                </div>
+              </div>
+              <div class="order-price">
+                <strong>{{ money(order.totalAmount) }}</strong>
+                <span>{{ order.items.length }} 张</span>
+              </div>
+            </div>
+            <div
+              v-if="order.status === 'PENDING_PAYMENT'"
+              class="order-actions"
+            >
+              <button
+                class="btn btn-ghost btn-sm"
+                :disabled="acting === order.orderNo"
+                @click="cancel(order)"
+              >
+                取消订单
+              </button>
+              <button
+                class="btn btn-primary btn-sm"
+                :disabled="acting === order.orderNo"
+                @click="pay(order)"
+              >
+                <LoaderCircle v-if="acting === order.orderNo" class="spin" :size="15" />
+                <CreditCard v-else :size="15" />
+                立即支付
+              </button>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div v-else>
+        <div v-if="!visibleTickets.length" class="empty-panel">
+          <QrCode :size="34" />
+          <h3>票夹还是空的</h3>
+          <p>完成购票后，票券和取票码会出现在这里。</p>
+          <RouterLink to="/" class="btn btn-primary btn-sm">去选一部电影</RouterLink>
+        </div>
+        <div v-else class="ticket-grid">
+          <article
+            v-for="ticket in visibleTickets"
+            :key="ticket.ticketNo"
+            class="film-ticket"
+            :class="{ used: ticket.status === 'USED' }"
+          >
+            <div class="ticket-main">
+              <div class="ticket-date">
+                <strong>
+                  {{ ticket.startsAt ? shortDate(ticket.startsAt).split('.')[1] : '--' }}
+                </strong>
+                <span>
+                  {{ ticket.startsAt ? new Date(ticket.startsAt).getMonth() + 1 : '--' }} 月
+                </span>
+              </div>
+              <div class="ticket-info">
+                <span class="section-kicker">ADMIT ONE · 一人一票</span>
+                <h3>{{ ticket.movieTitle || '电影票' }}</h3>
+                <p>{{ ticket.cinemaName }}</p>
+                <div class="ticket-facts">
+                  <span><Clock3 :size="14" /> {{ ticket.startsAt ? time(ticket.startsAt) : '--' }}</span>
+                  <span>座位 {{ ticket.seatLabel }}</span>
+                  <span>{{ ticket.format }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="ticket-stub">
+              <span class="ticket-notch top"></span>
+              <span class="ticket-notch bottom"></span>
+              <span class="pickup-label">取票码</span>
+              <strong>{{ ticket.pickupCode }}</strong>
+              <span
+                class="ticket-state"
+                :class="{ used: ticket.status === 'USED' }"
+              >
+                <CircleCheck v-if="ticket.status === 'ISSUED'" :size="14" />
+                <CircleX v-else :size="14" />
+                {{ ticket.status === 'ISSUED' ? '待使用' : '已核销' }}
+              </span>
+            </div>
+            <img
+              v-if="ticket.movieId && movies.get(ticket.movieId)?.posterUrl"
+              class="ticket-bg"
+              :src="movies.get(ticket.movieId)?.posterUrl"
+              alt=""
+            />
+          </article>
+        </div>
+      </div>
+    </template>
+  </div>
+</template>

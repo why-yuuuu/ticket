@@ -1,0 +1,23 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:curtain;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  flyway:
+    enabled: false
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+app:
+  jwt:
+    secret: curtain-test-secret-only-for-unit-tests
+    ttl: 1h
+  hold:
+    ttl: 10m
+  cors:
+    allowed-origins:
+      - http://localhost:5173
+

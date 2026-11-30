@@ -1,0 +1,119 @@
+# 学习与复现指南
+
+## 1. 从课程项目到“幕间”的迁移
+
+| 课程能力 | 本项目落点 | 需要自己讲清楚的地方 |
+| --- | --- | --- |
+| 苍穹外卖 JWT、拦截器 | Spring Security 认证链、JWT Filter | 为什么权限判断要在服务层再校验影院范围 |
+| 苍穹外卖订单 CRUD | 订单聚合、状态机、支付与出票 | 为什么订单状态不能由前端直接更新 |
+| 黑马点评 Redis 缓存 | 座位图查询、场次锁 | 缓存不是库存事实，数据库条件更新才是最终防线 |
+| 黑马点评秒杀 | 多座位占座、超时释放 | 多座位请求如何原子处理，失败如何释放 |
+| 黑马点评异步订单 | 定时清理、订单超时关闭 | 第一版为何先不引入消息队列 |
+
+重点是掌握交易正确性，不需要在原课程代码上硬拼页面。新项目独立在 `ticket/`，避免把课程 demo 的配置和提交历史带进公开仓库。
+
+## 2. 环境变量与启动
+
+先复制环境变量模板：
+
+```powershell
+Copy-Item .env.example .env
+```
+
+将 `.env` 中的占位值换成仅本机使用的随机值。需要测试一键体验时，只在当前 PowerShell 追加演示接口配置：
+
+```powershell
+$env:DEMO_LOGIN_ENABLED='true'
+$env:DEMO_LOGIN_CREDENTIAL='replace-with-a-local-demo-credential'
+```
+
+这两个临时变量只用于当前终端，不要写入 README、源码或提交记录。其余数据库、Redis、JWT 与支付配置由脚本从 `.env` 读取。
+
+启动基础设施：
+
+```powershell
+docker compose up -d mysql redis
+docker compose ps
+```
+
+运行后端：
+
+```powershell
+.\scripts\run-backend.ps1
+```
+
+另开终端启动前端：
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+打开 <http://localhost:5173>，接口文档在 <http://localhost:8080/swagger-ui.html>。
+
+## 3. 每次开工的固定动作
+
+```powershell
+git pull --ff-only
+git status --short
+```
+
+先确认工作树干净，再开始一个小目标。每个提交只解决一个问题，提交信息直接描述业务结果。
+
+## 4. 推荐学习顺序
+
+1. 先读 `docs/PRD.md` 的“核心业务规则”，用自己的话复述锁座和订单流转。
+2. 读 `docs/DOMAIN.md`，手画 `hall_seat -> screening_seat -> order_item -> ticket` 关系。
+3. 启动后端，用 Swagger 调通一条只读链路。
+4. 阅读 `SeatHoldService`，沿着“校验 -> Redisson 锁 -> 条件更新 -> 写占座记录”的顺序理解锁座。
+5. 阅读 `PaymentService`，先找幂等检查，再看出票和座位售出更新。
+6. 阅读 `TicketingService`，理解核销为何同时检查票状态和影院范围。
+7. 每完成一个阶段，补对应测试，再更新 README 与文档。
+
+## 5. 接口复现脚本
+
+以下命令只用于本地演示。账号密码来自种子数据，不是生产配置。
+
+```powershell
+$base = 'http://localhost:8080/api/v1'
+$login = Invoke-RestMethod -Method Post -Uri "$base/auth/demo-login" `
+  -ContentType 'application/json' `
+  -Body (@{ phone='13800000001'; password=$env:DEMO_LOGIN_CREDENTIAL } | ConvertTo-Json)
+$headers = @{ Authorization = "Bearer $($login.token)" }
+
+$movies = Invoke-RestMethod -Uri "$base/movies?status=SHOWING"
+$cinemas = Invoke-RestMethod -Uri "$base/cinemas?cityCode=310000"
+$tomorrow = (Get-Date).AddDays(1).ToString('yyyy-MM-dd')
+$screenings = Invoke-RestMethod -Uri "$base/screenings?movieId=1&date=$tomorrow"
+$seats = Invoke-RestMethod -Uri "$base/screenings/$($screenings[0].id)/seats"
+```
+
+在 Swagger 中继续完成占座、创建订单和模拟支付。每次请求失败时，记录 `code` 和 HTTP 状态，不要只截图提示文字。
+
+## 6. 演示脚本
+
+1. 匿名浏览 6 部影片、8 家影院和未来四天排片。
+2. 登录观众账号，选择两个相邻座位。
+3. 使用另一个浏览器或直接调接口抢同一座位，展示冲突提示。
+4. 创建订单并模拟支付。
+5. 展示票券与取票码。
+6. 切换检票员账号，在影院工作台完成核销。
+7. 再次核销，展示重复核销保护。
+8. 展示运营端票房统计和影院数据隔离。
+9. 切换平台管理员，展示全部影院可选。
+
+## 7. 常见问题
+
+### 排片页没有场次
+
+演示数据依赖数据库首次迁移的日期。确认选择的是“明天”，并检查 `screening` 表的 `starts_at`。如果数据库是很多天前创建的，重建本地库并让 Flyway 重新执行。
+
+### 后端启动提示 JWT 或数据库配置缺失
+
+检查当前 PowerShell 会话是否设置了环境变量。`.env` 只被 Docker Compose 读取，Maven 进程不会自动读取它。
+
+### 支付成功但座位图没刷新
+
+先刷新页面并重新请求座位图。当前版本没有 WebSocket，座位状态通过重新拉取接口同步。
+
