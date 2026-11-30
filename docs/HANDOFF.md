@@ -51,7 +51,8 @@
 - 已新增 `docs/PROJECT_BRIEF.md`，固化实习目标、8 家影院规模、第一版边界、AI 预留方式和阶段计划。
 - `scripts/check-secrets.ps1` 已改为扫描 Git 索引中的暂存内容，新增文件不再因 `HEAD` 不存在而误报。
 - 本轮收尾验证：后端 `clean test` 5 个测试通过；前端 `npm run build` 通过；密钥扫描通过。
-- 待完成：提交并推送本轮改动，确认 GitHub Actions 两个任务通过后更新本节。
+- Git：角色重构与项目上下文已推送为 `b74d320`。
+- CI：GitHub Actions 运行 `46430939042` 的 `Backend tests` 与 `Frontend build` 均通过。
 
 ## 下一步优先级
 
