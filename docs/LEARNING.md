@@ -20,14 +20,14 @@
 Copy-Item .env.example .env
 ```
 
-将 `.env` 中的占位值换成仅本机使用的随机值。需要测试一键体验时，只在当前 PowerShell 追加演示接口配置：
+将 `.env` 中的占位值换成仅本机使用的随机值。数据库、Redis、JWT 与支付配置由脚本从 `.env` 读取。需要体验演示账号时，只在当前 PowerShell 设置：
 
 ```powershell
 $env:DEMO_LOGIN_ENABLED='true'
 $env:DEMO_LOGIN_CREDENTIAL='replace-with-a-local-demo-credential'
 ```
 
-这两个临时变量只用于当前终端，不要写入 README、源码或提交记录。其余数据库、Redis、JWT 与支付配置由脚本从 `.env` 读取。
+然后运行后端，并在登录框密码处输入同一个本机凭据。凭据不会进入前端源码或提交记录。
 
 启动基础设施：
 
@@ -73,7 +73,7 @@ git status --short
 
 ## 5. 接口复现脚本
 
-以下命令只用于本地演示。账号密码来自种子数据，不是生产配置。
+以下命令只用于本地演示。演示账号凭据来自当前进程的 `DEMO_LOGIN_CREDENTIAL`，不是生产配置。
 
 ```powershell
 $base = 'http://localhost:8080/api/v1'
@@ -98,10 +98,10 @@ $seats = Invoke-RestMethod -Uri "$base/screenings/$($screenings[0].id)/seats"
 3. 使用另一个浏览器或直接调接口抢同一座位，展示冲突提示。
 4. 创建订单并模拟支付。
 5. 展示票券与取票码。
-6. 切换检票员账号，在影院工作台完成核销。
+6. 切换影院运营账号，在影院工作台完成核销。
 7. 再次核销，展示重复核销保护。
 8. 展示运营端票房统计和影院数据隔离。
-9. 切换平台管理员，展示全部影院可选。
+9. 演示运营账号只能访问被授权的影院。
 
 ## 7. 常见问题
 

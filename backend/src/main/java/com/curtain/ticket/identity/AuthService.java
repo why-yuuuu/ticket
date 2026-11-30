@@ -42,6 +42,9 @@ public class AuthService {
         } catch (DuplicateKeyException ex) {
             throw BusinessException.conflict("PHONE_ALREADY_EXISTS", "该手机号已注册");
         }
+        if (userMapper.addRole(user.id(), "USER") != 1) {
+            throw new IllegalStateException("USER role is missing from the role table");
+        }
         return issue(user, List.of("USER"));
     }
 

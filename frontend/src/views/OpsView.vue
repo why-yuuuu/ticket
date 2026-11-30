@@ -35,11 +35,7 @@ const checkinLoading = ref(false)
 const checkinResult = ref('')
 const checkinError = ref('')
 
-const canCheckin = computed(() =>
-  auth.user?.roles.some((role) =>
-    ['CHECKIN_STAFF', 'CINEMA_ADMIN', 'PLATFORM_ADMIN'].includes(role),
-  ),
-)
+const canCheckin = computed(() => auth.user?.roles.includes('CINEMA_ADMIN') ?? false)
 
 async function loadCinemas() {
   if (!auth.isLoggedIn) {
@@ -101,7 +97,7 @@ watch([selectedCinema, selectedDate], loadDashboard)
     <section v-if="!auth.isLoggedIn" class="account-guest">
       <span class="account-guest-icon"><KeyRound :size="28" /></span>
       <h1>请先登录运营账号</h1>
-      <p>影院运营、检票员和平台管理员共用这个工作台。</p>
+      <p>影院运营账号可以查看授权影院、订单并完成取票核销。</p>
       <button class="btn btn-primary" @click="ui.openLogin()">登录工作台</button>
     </section>
     <div v-else-if="loading" class="page-loading">
@@ -110,7 +106,7 @@ watch([selectedCinema, selectedDate], loadDashboard)
     <section v-else-if="!cinemas.length" class="account-guest">
       <span class="account-guest-icon"><KeyRound :size="28" /></span>
       <h1>当前账号没有影院权限</h1>
-      <p>请使用影院运营、检票员或平台管理员演示账号。</p>
+      <p>请使用影院运营演示账号，或为账号分配影院范围。</p>
     </section>
     <template v-else>
       <header class="ops-head">

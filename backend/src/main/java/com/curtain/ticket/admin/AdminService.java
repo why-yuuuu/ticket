@@ -9,7 +9,6 @@ import com.curtain.ticket.booking.TicketOrderMapper;
 import com.curtain.ticket.common.api.BusinessException;
 import com.curtain.ticket.catalog.CatalogService;
 import com.curtain.ticket.catalog.Cinema;
-import com.curtain.ticket.catalog.CinemaMapper;
 import com.curtain.ticket.scheduling.Screening;
 import com.curtain.ticket.scheduling.ScreeningMapper;
 import com.curtain.ticket.scheduling.ScreeningSeat;
@@ -28,45 +27,31 @@ public class AdminService {
     private final TicketOrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
     private final CinemaAdminMapper cinemaAdminMapper;
-    private final CinemaMapper cinemaMapper;
 
     public AdminService(
             ScreeningMapper screeningMapper,
             ScreeningSeatMapper seatMapper,
             TicketOrderMapper orderMapper,
             OrderItemMapper orderItemMapper,
-            CinemaAdminMapper cinemaAdminMapper,
-            CinemaMapper cinemaMapper) {
+            CinemaAdminMapper cinemaAdminMapper) {
         this.screeningMapper = screeningMapper;
         this.seatMapper = seatMapper;
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.cinemaAdminMapper = cinemaAdminMapper;
-        this.cinemaMapper = cinemaMapper;
     }
 
     @Transactional(readOnly = true)
     public List<CatalogService.CinemaView> accessibleCinemas() {
-        List<Cinema> cinemas;
-        if (isPlatformAdmin()) {
-            cinemas = cinemaMapper.selectList(
-                    Wrappers.<Cinema>lambdaQuery()
-                            .eq(Cinema::getStatus, "ACTIVE")
-                            .orderByAsc(Cinema::getId));
-        } else {
-            cinemas = cinemaAdminMapper.findCinemasForUser(CurrentUser.id());
-        }
+        List<Cinema> cinemas = cinemaAdminMapper.findCinemasForUser(CurrentUser.id());
         return cinemas.stream().map(cinema -> new CatalogService.CinemaView(
                 cinema.id(), cinema.name(), cinema.address(), cinema.cityCode(),
                 cinema.longitude(), cinema.latitude(), cinema.phone(), null)).toList();
     }
 
     public void assertCinemaAdminScope(long cinemaId) {
-        // Platform administrators can inspect any cinema. Cinema operators need an
-        // explicit cinema_admin mapping; hiding a button in the UI is not authorization.
-        if (isPlatformAdmin()) {
-            return;
-        }
+        // Hiding a button in the UI is not authorization. Every operator must have
+        // an explicit cinema mapping, even when the role is CINEMA_ADMIN.
         long userId = CurrentUser.id();
         Integer count = cinemaAdminMapper.countForUserAndCinema(userId, cinemaId);
         if (count == null || count == 0) {
@@ -137,13 +122,6 @@ public class AdminService {
         if (screening == null || !screening.cinemaId().equals(cinemaId)) {
             throw BusinessException.forbidden("CINEMA_SCOPE_DENIED", "无权访问该影院数据");
         }
-    }
-
-    private boolean isPlatformAdmin() {
-        var authentication = org.springframework.security.core.context.SecurityContextHolder
-                .getContext().getAuthentication();
-        return authentication != null && authentication.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_PLATFORM_ADMIN".equals(a.getAuthority()));
     }
 
     public record Dashboard(

@@ -72,10 +72,6 @@ public class TicketingService {
         if (cinema == null || !"ACTIVE".equals(cinema.status())) {
             throw BusinessException.notFound("CINEMA_NOT_FOUND", "影院不存在");
         }
-        var authentication = org.springframework.security.core.context.SecurityContextHolder
-                .getContext().getAuthentication();
-        boolean platformAdmin = authentication != null && authentication.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_PLATFORM_ADMIN".equals(a.getAuthority()));
         Ticket ticket = ticketMapper.selectOne(
                 Wrappers.<Ticket>lambdaQuery().eq(Ticket::getPickupCode, pickupCode));
         if (ticket == null) {
@@ -88,11 +84,9 @@ public class TicketingService {
         if (screening == null || !screening.cinemaId().equals(cinemaId)) {
             throw BusinessException.forbidden("WRONG_CINEMA", "该票不属于当前影院");
         }
-        if (!platformAdmin) {
-            Integer mapped = cinemaAdminMapper.countForUserAndCinema(operatorId, screening.cinemaId());
-            if (mapped == null || mapped == 0) {
-                throw BusinessException.forbidden("CINEMA_SCOPE_DENIED", "无权在该影院核销票券");
-            }
+        Integer mapped = cinemaAdminMapper.countForUserAndCinema(operatorId, screening.cinemaId());
+        if (mapped == null || mapped == 0) {
+            throw BusinessException.forbidden("CINEMA_SCOPE_DENIED", "无权在该影院核销票券");
         }
         int updated = ticketMapper.markUsed(ticket.id(), LocalDateTime.now());
         if (updated != 1) {

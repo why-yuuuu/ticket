@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/admin")
-@PreAuthorize("hasAnyRole('CINEMA_ADMIN', 'CHECKIN_STAFF', 'PLATFORM_ADMIN')")
+@PreAuthorize("hasRole('CINEMA_ADMIN')")
 public class AdminController {
 
     private final AdminService adminService;

@@ -23,7 +23,7 @@
 | --- | --- | --- | --- |
 | POST | `/auth/register` | 匿名 | 注册 |
 | POST | `/auth/login` | 匿名 | 登录并返回 JWT |
-| POST | `/auth/demo-login` | 匿名，默认关闭 | 本地演示一键登录 |
+| POST | `/auth/demo-login` | 匿名，默认关闭 | 本地演示登录 |
 | GET | `/me` | 登录 | 当前用户 |
 
 登录请求：
@@ -35,7 +35,7 @@
 }
 ```
 
-`/auth/demo-login` 只在 `DEMO_LOGIN_ENABLED=true` 时开放，并要求请求中的密码等于本机 `DEMO_LOGIN_CREDENTIAL`。它不参与生产登录，也不会在前端源码中保存密码。
+`/auth/demo-login` 只在 `DEMO_LOGIN_ENABLED=true` 时开放，并要求请求密码等于本机环境变量 `DEMO_LOGIN_CREDENTIAL`。演示账号不保存可直接使用的公开密码。自行注册的账号会持久化 `USER` 角色。
 
 ## 3. 影片、影院、场次
 
@@ -140,7 +140,7 @@ PENDING_PAYMENT -> CLOSED
 | --- | --- | --- | --- |
 | GET | `/me/tickets` | 登录 | 我的票券及展示字段 |
 | GET | `/tickets/{ticketNo}` | 本人 | 单张票券详情 |
-| POST | `/checkins` | 检票员/影院运营/平台管理员 | 核销 |
+| POST | `/checkins` | 影院运营 | 核销 |
 
 核销请求：
 
@@ -157,11 +157,11 @@ PENDING_PAYMENT -> CLOSED
 
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/admin/my-cinemas` | 运营/检票员/平台管理员 | 当前账号可访问的影院 |
+| GET | `/admin/my-cinemas` | 影院运营 | 当前账号可访问的影院 |
 | GET | `/admin/cinemas/{id}/orders` | CINEMA_ADMIN | 本影院订单 |
 | GET | `/admin/cinemas/{id}/dashboard` | CINEMA_ADMIN | 票房与上座率 |
 
-`dashboard` 返回 `screeningCount`、`soldSeatCount`、`revenueAmount`。平台管理员可访问全部影院，其他角色必须存在 `cinema_admin` 映射。越权返回 `403 CINEMA_SCOPE_DENIED`。
+`dashboard` 返回 `screeningCount`、`soldSeatCount`、`revenueAmount`。影院运营必须存在 `cinema_admin` 映射，服务端按映射限制可访问影院。越权返回 `403 CINEMA_SCOPE_DENIED`。
 
 第一版暂未实现排片新增/编辑接口，排片由 Flyway 演示数据提供。
 

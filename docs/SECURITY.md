@@ -26,7 +26,7 @@ JWT_SECRET
 
 示例配置只允许使用明显的占位值，例如 `change-me`。
 
-`.env` 只由 Docker Compose 读取；运行 Maven 时需要在当前 PowerShell 会话另外设置同名变量。Spring Boot 不会自动把你的 `.env` 文件加载成环境变量。
+`scripts/run-backend.ps1` 会把 `.env` 读入当前进程并映射数据库变量；其他启动方式需要在当前 PowerShell 会话另外设置同名变量。
 
 ## 3. 提交前检查
 
@@ -35,7 +35,7 @@ powershell -ExecutionPolicy Bypass -File scripts/check-secrets.ps1
 git diff --cached
 ```
 
-检查脚本会扫描待提交内容中的高风险模式，并在发现 `.env` 或私钥文件时失败。
+检查脚本会扫描 Git 已跟踪文件中的高风险模式，并在发现敏感文件名或疑似凭据时失败。新增文件先 `git add`，再运行检查。
 
 ## 4. 如果不慎提交了密钥
 

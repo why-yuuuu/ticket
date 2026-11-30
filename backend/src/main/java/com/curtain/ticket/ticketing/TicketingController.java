@@ -34,7 +34,7 @@ public class TicketingController {
     }
 
     @PostMapping("/checkins")
-    @PreAuthorize("hasAnyRole('CHECKIN_STAFF', 'CINEMA_ADMIN', 'PLATFORM_ADMIN')")
+    @PreAuthorize("hasRole('CINEMA_ADMIN')")
     public TicketingService.CheckinResult checkin(@Valid @RequestBody CheckinRequest request) {
         return ticketingService.checkin(CurrentUser.id(), request.pickupCode(), request.cinemaId());
     }

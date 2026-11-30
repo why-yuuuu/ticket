@@ -51,7 +51,7 @@ WHERE id = ? AND status = 'ISSUED'
 
 ### 影院运营权限怎么设计？
 
-角色回答“能不能进后台”，影院映射回答“能看哪家影院”。`user_role` 保存 `CINEMA_ADMIN` 或 `CHECKIN_STAFF`，`cinema_admin` 保存用户和影院的关联。控制器先做角色校验，服务层再校验影院 ID 是否在该账号范围内。前端隐藏按钮只是体验优化，不是安全边界。
+角色回答“能不能进后台”，影院映射回答“能看哪家影院”。`user_role` 只保存 `USER` 或 `CINEMA_ADMIN`，`cinema_admin` 保存运营账号和影院的关联。控制器先做角色校验，服务层再校验影院 ID 是否在该账号范围内。核销属于影院运营能力，不额外拆角色。前端隐藏按钮只是体验优化，不是安全边界。
 
 ### 为什么第一版是模块化单体？
 
@@ -66,7 +66,7 @@ WHERE id = ? AND status = 'ISSUED'
 - `SeatHoldService`：多座位校验、Redisson 锁、事务回滚与释放。
 - `PaymentService`：签名、金额校验、支付幂等、出票与售出更新。
 - `TicketingService`：核销条件更新和影院范围。
-- `AdminService`：平台管理员与影院运营的数据范围差异。
+- `AdminService`：影院运营的影院数据范围校验。
 - Flyway 迁移：表约束、索引、8 家影院与场次座位快照。
 - 前端：完整购票流程、票夹、运营看板与移动端布局。
 

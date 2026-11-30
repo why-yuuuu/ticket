@@ -3,18 +3,19 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
-    $files = @(git diff --cached --name-only --diff-filter=ACM)
+    $untrackedFiles = @(git ls-files --others --exclude-standard)
+    $trackedFiles = @(git ls-files --cached)
+    $scanFiles = @($trackedFiles + $untrackedFiles | Sort-Object -Unique)
     if ($LASTEXITCODE -ne 0) {
         throw 'Unable to read staged files. Run this inside the project Git repository.'
     }
 
     $blockedNames = @(
         '(^|/)\.env$',
-        '(^|/)application-local\.ya?ml$',
-        '(^|/)application-secret\.ya?ml$',
-        '\.(pem|key|p12|jks)$'
+        '(^|/)application-(local|secret)\.ya?ml$',
+        '\.(local|pem|key|p12|jks)$'
     )
-    $blocked = $files | Where-Object {
+    $blocked = $scanFiles | Where-Object {
         $name = $_
         $blockedNames | Where-Object { $name -match $_ }
     }
@@ -31,9 +32,18 @@ try {
     )
 
     $findings = @()
-    foreach ($file in $files) {
-        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
-        $content = git show ":$file"
+    foreach ($file in $scanFiles) {
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+            # A tracked file may be deleted in the working tree. Its staged
+            # deletion is harmless; only files with content need scanning.
+            continue
+        }
+        $content = if ($file -in $trackedFiles) {
+            # Read the index copy so a staged change is what gets checked.
+            git show --no-textconv ":$file" 2>$null
+        } else {
+            Get-Content -LiteralPath $file -Raw
+        }
         foreach ($pattern in $patterns) {
             if ($content -match $pattern) {
                 $findings += "$file matches $pattern"
@@ -44,7 +54,7 @@ try {
         throw "Potential secret detected:`n$($findings -join "`n")"
     }
 
-    Write-Host 'Secret check passed.'
+    Write-Host "Secret check passed. Scanned $($scanFiles.Count) version-controlled candidates."
 }
 finally {
     Pop-Location

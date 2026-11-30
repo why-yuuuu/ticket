@@ -12,9 +12,7 @@ const ui = useUiStore()
 const route = useRoute()
 
 const canOperate = computed(() =>
-  auth.user?.roles.some((role) =>
-    ['CINEMA_ADMIN', 'CHECKIN_STAFF', 'PLATFORM_ADMIN'].includes(role),
-  ),
+  auth.user?.roles.includes('CINEMA_ADMIN') ?? false,
 )
 
 onMounted(() => {

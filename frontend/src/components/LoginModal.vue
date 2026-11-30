@@ -20,9 +20,7 @@ const form = reactive({
 
 const demoAccounts = [
   { phone: '13800000001', title: '观众', hint: '浏览、选座、购票' },
-  { phone: '13800000002', title: '影院运营', hint: '影院 1-3 数据' },
-  { phone: '13800000003', title: '检票员', hint: '影院 1-3 核销' },
-  { phone: '13800000004', title: '平台管理员', hint: '全部影院' },
+  { phone: '13800000002', title: '影院运营', hint: '影院数据、订单、核销' },
 ]
 
 watch(
@@ -59,7 +57,7 @@ async function quickLogin(phone: string) {
   mode.value = 'login'
   try {
     if (!form.password) {
-      error.value = '请输入本地演示凭据'
+      error.value = '请输入本机演示凭据'
       return
     }
     const result = await api.demoLogin(phone, form.password)
@@ -152,6 +150,7 @@ async function quickLogin(phone: string) {
               <span class="demo-hint">{{ account.hint }}</span>
             </button>
           </div>
+          <p class="demo-note">先在密码框输入本机演示凭据，再点击角色登录</p>
         </template>
 
         <button class="text-switch" @click="mode = mode === 'login' ? 'register' : 'login'">
