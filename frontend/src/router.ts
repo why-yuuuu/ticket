@@ -81,8 +81,11 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
-  if (to.path.startsWith('/ops')) return true
-  return hasCinemaAdminRole() ? { path: '/ops' } : true
+  const isCinemaAdmin = hasCinemaAdminRole()
+  if (to.path.startsWith('/ops')) {
+    return isCinemaAdmin ? true : { path: '/' }
+  }
+  return isCinemaAdmin ? { path: '/ops' } : true
 })
 
 export default router

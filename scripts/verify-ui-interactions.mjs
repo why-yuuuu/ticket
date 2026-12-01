@@ -112,11 +112,26 @@ result('loginCapabilities', {
 })
 await page.screenshot({ path: 'artifacts/current-movie.png', fullPage: true })
 
+await page.goto('http://localhost:5173/ops?tab=overview', { waitUntil: 'domcontentloaded' })
+await page.waitForURL('http://localhost:5173/')
+result('guestOpsGuard', {
+  url: page.url(),
+  opsShell: await page.locator('.ops-shell').count(),
+})
+
 const login = await fetch('http://localhost:8080/api/v1/auth/demo-login', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ phone: '13800000001' }),
 }).then((response) => response.json())
+await page.goto('http://localhost:5173/', { waitUntil: 'domcontentloaded' })
+await page.locator('.home-location-trigger').click()
+await page.getByRole('dialog', { name: '选择观影地区' }).waitFor()
+await page.locator('.location-breadcrumb button').first().click()
+await page.locator('.location-option[data-code="310000"]').click()
+await page.getByRole('heading', { name: '选择区县' }).waitFor()
+await page.locator('.location-option[data-code="all"]').click()
+await page.getByRole('dialog', { name: '选择观影地区' }).waitFor({ state: 'detached' })
 await context.addInitScript((session) => {
   localStorage.setItem('curtain_token', session.token)
   localStorage.setItem('curtain_user', JSON.stringify(session.user))
@@ -129,6 +144,30 @@ await page.waitForFunction(() =>
 )
 result('favoriteAfterAdd', await page.locator('.mini-detail-favorite').getAttribute('aria-label'))
 await page.screenshot({ path: 'artifacts/current-movie-favorite.png', fullPage: true })
+
+await page.goto('http://localhost:5173/ops?tab=overview', { waitUntil: 'domcontentloaded' })
+await page.waitForURL('http://localhost:5173/')
+result('userOpsGuard', {
+  url: page.url(),
+  opsShell: await page.locator('.ops-shell').count(),
+})
+
+await page.goto('http://localhost:5173/movies/1', { waitUntil: 'domcontentloaded' })
+await page.locator('.mini-showtime-row').first().click()
+await page.locator('.seat').first().waitFor()
+result('bookingSeatMap', {
+  seats: await page.locator('.seat').count(),
+  rows: await page.locator('.seat-row').count(),
+  seatMapHeight: Math.round(
+    (await page.locator('.seat-map-wrap').boundingBox())?.height ?? 0,
+  ),
+  overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+})
+await page.locator('.seat').nth(10).click()
+result('bookingSeatSelection', {
+  selected: await page.locator('.seat.selected').count(),
+})
+await page.screenshot({ path: 'artifacts/current-booking.png', fullPage: true })
 
 await page.goto('http://localhost:5173/movies/2?tab=reviews', { waitUntil: 'domcontentloaded' })
 await page.locator('.movie-review-item').first().waitFor()
@@ -197,6 +236,11 @@ result('adminAccountRedirect', {
   url: page.url(),
   opsEntry: await page.locator('.ops-entry').count(),
   backToUser: await page.locator('.ops-back-link').count(),
+})
+await page.goto('http://localhost:5173/booking/20', { waitUntil: 'domcontentloaded' })
+await page.waitForURL('**/ops')
+result('adminBookingGuard', {
+  url: page.url(),
 })
 await page.goto('http://localhost:5173/ops?tab=movies', { waitUntil: 'domcontentloaded' })
 await page.getByRole('button', { name: /新增影片/ }).waitFor()

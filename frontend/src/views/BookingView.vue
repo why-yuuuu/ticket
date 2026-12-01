@@ -185,44 +185,39 @@ onMounted(async () => {
             <span>银幕</span>
           </div>
 
-          <template>
-            <div class="seat-legend">
-              <span><i class="legend-dot available"></i>可选</span>
-              <span><i class="legend-dot selected"></i>已选</span>
-              <span><i class="legend-dot held"></i>占用中</span>
-              <span><i class="legend-dot sold"></i>已售</span>
-            </div>
-            <div class="seat-map-wrap">
-              <div
-                class="seat-map"
-                :style="{ '--seat-cols': maxColumn }"
-              >
-                <div v-for="row in rows" :key="row.row" class="seat-row">
-                  <span class="row-label">{{ String.fromCharCode(64 + row.row) }}</span>
-                  <button
-                    v-for="seat in row.seats"
-                    :key="seat.id"
-                    class="seat"
-                    :class="seatClass(seat)"
-                    :style="{ gridColumn: seat.column }"
-                    :disabled="seat.status !== 'AVAILABLE'"
-                    :title="`${seat.label} · ${money(seat.price)}`"
-                    :aria-label="`${seat.label}，${money(seat.price)}，${
-                      seat.status === 'AVAILABLE' ? '可选' : '不可选'
-                    }`"
-                    @click="toggleSeat(seat)"
-                  >
-                    {{ seat.column }}
-                  </button>
-                  <span class="row-label">{{ String.fromCharCode(64 + row.row) }}</span>
-                </div>
+          <div class="seat-legend">
+            <span><i class="legend-dot available"></i>可选</span>
+            <span><i class="legend-dot selected"></i>已选</span>
+            <span><i class="legend-dot held"></i>占用中</span>
+            <span><i class="legend-dot sold"></i>已售</span>
+          </div>
+          <div class="seat-map-wrap">
+            <div class="seat-map" :style="{ '--seat-cols': maxColumn }">
+              <div v-for="row in rows" :key="row.row" class="seat-row">
+                <span class="row-label">{{ String.fromCharCode(64 + row.row) }}</span>
+                <button
+                  v-for="seat in row.seats"
+                  :key="seat.id"
+                  class="seat"
+                  :class="seatClass(seat)"
+                  :style="{ gridColumn: seat.column }"
+                  :disabled="seat.status !== 'AVAILABLE'"
+                  :title="`${seat.label} · ${money(seat.price)}`"
+                  :aria-label="`${seat.label}，${money(seat.price)}，${
+                    seat.status === 'AVAILABLE' ? '可选' : '不可选'
+                  }`"
+                  @click="toggleSeat(seat)"
+                >
+                  {{ seat.column }}
+                </button>
+                <span class="row-label">{{ String.fromCharCode(64 + row.row) }}</span>
               </div>
             </div>
-            <div class="seat-map-foot">
-              <span>已售 {{ soldCount }} / {{ seats.length }}</span>
-              <span>前后排差价已计入座位价格</span>
-            </div>
-          </template>
+          </div>
+          <div class="seat-map-foot">
+            <span>已售 {{ soldCount }} / {{ seats.length }}</span>
+            <span>前后排差价已计入座位价格</span>
+          </div>
         </section>
 
         <aside class="booking-summary">
