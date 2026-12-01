@@ -53,6 +53,9 @@
   不把凭据写入仓库或终端输出。
 - 首次试推遇到 GitHub HTTPS 连接重置；脚本已改为纯 ASCII 方式发现本地 Token 文件，避免 Windows PowerShell
   5.1 将无 BOM 的 UTF-8 脚本按 ANSI 读取后找不到中文文件名，并对推送做最多三次重试。
+- `scripts/push-main.ps1 -UseLocalToken` 已在不弹出登录窗口的情况下成功推送 `ca7c71c` 与 `a8de616`。
+  GitHub Actions 运行 `46559871564` 与 `46559908151` 均为 `success`；本地 `main` 与 `origin/main`
+  同为 `a8de616`。
 - GitHub Actions 运行 `46480124955`（提交 `3b75044`）：29 个后端测试与前端生产构建均成功。
 - Flyway 已在本地执行 V6-V13，当前 schema 版本为 13。
 - 券领取成功；订单原价 10400、优惠 2000、实付 8400；支付后出票 2 张，券变 `USED`。
