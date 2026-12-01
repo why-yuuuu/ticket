@@ -12,7 +12,7 @@
 
 - 注册、登录、JWT 鉴权、BCrypt 密码存储。
 - 观众端：热映、影片详情、日期/影院筛选排片、选座、下单、模拟支付、票夹。
-- 观众端交互：首页按区域筛选影院，影院列表可切换排序并定位到场次，影片可收藏并在“我的”中查看。
+- 观众端交互：首页和影院页共用全国省/市/区三级选择器，按国家标准城市编码请求影院并联动区域筛选；未部署影院的城市显示真实空状态。影院列表可切换排序并定位到场次，影片可收藏并在“我的”中查看。
 - 6 部影片、8 家影院、24 个影厅、96 个基础场次；Flyway 额外补充未来四天日间/晚间场次。
 - 场次座位快照、Redisson 场次锁、MySQL 条件更新防超卖。
 - 订单状态流转、取消释放座位、超时关单、模拟支付、HMAC 回调、出票、取票码核销。
@@ -32,7 +32,7 @@
 | --- | --- |
 | 后端 | Java 21, Spring Boot 3.5.7, Spring Security, MyBatis-Plus, Flyway |
 | 数据 | MySQL 8, Redis, Redisson |
-| 前端 | Vue 3, TypeScript, Vite, Pinia, Vue Router, Lucide Icons |
+| 前端 | Vue 3, TypeScript, Vite, Pinia, Vue Router, Lucide Icons, china-area-data |
 | 接口与测试 | REST, OpenAPI, JUnit 5, Mockito, H2, Redis Lua, Playwright |
 | 运维 | Docker Compose, Maven Wrapper, GitHub Actions |
 
@@ -92,7 +92,7 @@ npm run dev
 
 启动后端时使用 `.\scripts\run-backend.ps1 -Demo`，然后在登录弹窗点击“观众演示”或“运营演示”。快捷入口只在本地开关开启时出现在登录框里，不读取或保存任何演示密码。自行注册的账号继续通过普通登录方式进入。若启动时没有加 `-Demo`，登录框不会显示快捷入口，这是预期行为。
 
-登录弹窗通过公开只读接口 `/auth/capabilities` 判断本机快捷登录是否开启。未开启时不显示入口，避免出现按钮存在但必然失败的误导。普通账号的手机号不会被预填；密码框右侧的眼睛按钮用于显示或隐藏输入。
+登录弹窗通过公开只读接口 `/auth/capabilities` 判断本机快捷登录是否开启。未开启时给出启动命令，不显示必然失败的入口；探测失败时显示“确认后端已启动”和重试按钮。普通账号的手机号不会被预填；密码框右侧的眼睛按钮用于显示或隐藏输入。
 
 ## 五分钟演示
 

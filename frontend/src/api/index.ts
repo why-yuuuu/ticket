@@ -100,8 +100,12 @@ export const api = {
   async removeFavorite(movieId: number | string) {
     return (await http.delete<{ favorite: boolean }>(`/movies/${movieId}/favorite`)).data
   },
-  async cinemas() {
-    return (await http.get<Cinema[]>('/cinemas', { params: { cityCode: '310000' } })).data
+  async cinemas(cityCode = '310000') {
+    return (
+      await http.get<Cinema[]>('/cinemas', {
+        params: cityCode ? { cityCode } : undefined,
+      })
+    ).data
   },
   async screenings(params: { movieId?: number; cinemaId?: number; date?: string } = {}) {
     return (await http.get<Screening[]>('/screenings', { params })).data

@@ -17,14 +17,47 @@ result('home', await page.evaluate(() => ({
   location: document.querySelector('.home-location')?.innerText,
   buy: document.querySelector('.mini-buy')?.innerText,
 })))
-await page.locator('.home-location select').nth(1).selectOption('静安区')
+await page.locator('.home-location-trigger').click()
+await page.getByRole('dialog', { name: '选择观影地区' }).waitFor()
+result('locationPicker', {
+  heading: await page.locator('.location-modal-head h2').innerText(),
+  provinces: await page.locator('.location-option[data-level="province"]').count(),
+  overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+})
+await page.locator('.location-option[data-code="310000"]').click()
+await page.getByRole('heading', { name: '选择区县' }).waitFor()
+await page.locator('.location-option[data-code="310106"]').click()
+await page.getByRole('dialog', { name: '选择观影地区' }).waitFor({ state: 'detached' })
 await page.waitForTimeout(200)
-result('districtCinemaCount', await page.locator('.mini-cinema-row').count())
+result('districtCinemaCount', {
+  count: await page.locator('.mini-cinema-row').count(),
+  location: await page.locator('.home-location-trigger').innerText(),
+})
+await page.locator('.home-location-trigger').click()
+await page.getByRole('dialog', { name: '选择观影地区' }).waitFor()
+await page.locator('.location-option[data-code="310000"]').click()
+await page.locator('.location-breadcrumb button').first().click()
+await page.locator('.location-option[data-code="440000"]').click()
+await page.locator('.location-option[data-code="440300"]').click()
+await page.getByRole('heading', { name: '选择区县' }).waitFor()
+await page.locator('.location-option[data-code="all"]').click()
+await page.waitForTimeout(250)
+result('otherCityEmptyState', {
+  rows: await page.locator('.mini-cinema-row').count(),
+  empty: await page.locator('.mini-empty').innerText(),
+  location: await page.locator('.home-location-trigger').innerText(),
+})
+await page.locator('.home-location-trigger').click()
+await page.getByRole('dialog', { name: '选择观影地区' }).waitFor()
+await page.locator('.location-breadcrumb button').first().click()
+await page.locator('.location-option[data-code="310000"]').click()
+await page.locator('.location-option[data-code="310106"]').click()
+await page.waitForTimeout(200)
 await page.locator('.mini-cinema-row').first().click()
 await page.waitForSelector('.cinema-pick-card')
 result('cinemaUrl', page.url())
 result('cinemaCards', await page.locator('.cinema-pick-card').count())
-await page.locator('.cinema-pick-card').nth(1).click()
+await page.locator('.cinema-pick-card').first().click()
 await page.waitForTimeout(350)
 result('afterCinemaCard', {
   url: page.url(),
@@ -35,6 +68,13 @@ await page.locator('.cinema-sort').click()
 result('sortMenu', await page.locator('.cinema-sort-menu button').allTextContents())
 await page.locator('.cinema-sort-menu button').nth(1).click()
 result('sortLabel', await page.locator('.cinema-sort').innerText())
+await page.locator('.cinema-page .mini-city').click()
+await page.getByRole('dialog', { name: '选择观影地区' }).waitFor()
+result('cinemaLocationPicker', {
+  breadcrumb: await page.locator('.location-breadcrumb').innerText(),
+  overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+})
+await page.getByRole('button', { name: '关闭地区选择' }).click()
 await page.screenshot({ path: 'artifacts/current-cinema.png', fullPage: true })
 
 await page.goto('http://localhost:5173/movies/1', { waitUntil: 'networkidle' })
@@ -42,6 +82,10 @@ result('favoriteLabel', await page.locator('.mini-detail-favorite').getAttribute
 await page.locator('.mini-detail-favorite').click()
 await page.waitForTimeout(200)
 result('loginDialog', await page.getByRole('dialog', { name: '登录幕间' }).count())
+result('loginCapabilities', {
+  demoButtons: await page.locator('.demo-account').count(),
+  demoStatus: await page.locator('.demo-status').count(),
+})
 await page.screenshot({ path: 'artifacts/current-movie.png', fullPage: true })
 
 const login = await fetch('http://localhost:8080/api/v1/auth/demo-login', {
@@ -55,7 +99,9 @@ await context.addInitScript((session) => {
 }, login)
 await page.goto('http://localhost:5173/movies/1', { waitUntil: 'networkidle' })
 await page.locator('.mini-detail-favorite').click()
-await page.locator('.mini-detail-favorite.active').waitFor()
+await page.waitForFunction(() =>
+  document.querySelector('.mini-detail-favorite')?.getAttribute('aria-label') === '取消收藏',
+)
 result('favoriteAfterAdd', await page.locator('.mini-detail-favorite').getAttribute('aria-label'))
 await page.screenshot({ path: 'artifacts/current-movie-favorite.png', fullPage: true })
 

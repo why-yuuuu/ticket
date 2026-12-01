@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronRight, MapPin, Search, SlidersHorizontal, TicketCheck } from 'lucide-vue-next'
 import { api } from '../api'
 import { apiError } from '../api/http'
 import type { Cinema, Movie, Screening } from '../api/types'
 import { localDate, money, time } from '../lib/format'
+import type { LocationSelection } from '../lib/regions'
+import { useLocationStore } from '../stores/location'
+import LocationPicker from '../components/LocationPicker.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -22,10 +25,8 @@ const allScreenings = ref<Screening[]>([])
 const loadingDay = ref(false)
 const sort = ref<'default' | 'price' | 'name'>('default')
 const sortOpen = ref(false)
-const district = ref(
-  typeof route.query.district === 'string' ? route.query.district : '全城',
-)
-const districts = ['全城', '静安区', '徐汇区', '浦东新区', '杨浦区', '长宁区', '闵行区']
+const location = useLocationStore()
+const locationOpen = ref(false)
 
 const today = new Date()
 const dates = Array.from({ length: 4 }, (_, index) => {
@@ -50,7 +51,8 @@ const filtered = computed(() => {
       || (activeFilter.value === 'imax' && items.some((item) => item.format === 'IMAX'))
       || (activeFilter.value === 'evening' && items.some((item) => item.startsAt.slice(11, 13) >= '18'))
     const matchesDistrict =
-      district.value === '全城' || cinema.address.includes(district.value)
+      !location.selection.districtName
+      || cinema.address.includes(location.selection.districtName)
     return matchesKeyword && matchesFilter && matchesDistrict
   })
   if (sort.value === 'price') {
@@ -83,7 +85,10 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [cinemaList, movieList] = await Promise.all([api.cinemas(), api.movies()])
+    const [cinemaList, movieList] = await Promise.all([
+      api.cinemas(location.selection.cityCode),
+      api.movies(),
+    ])
     cinemas.value = cinemaList
     movies.value = movieList
     const requestedCinema = Number(route.query.cinemaId)
@@ -93,6 +98,25 @@ async function load() {
     allScreenings.value = await api.screenings({ date: activeDate.value }).catch(() => [])
     await loadScreenings()
   } catch (err) {
+    error.value = apiError(err)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadCinemas() {
+  loading.value = true
+  error.value = ''
+  sortOpen.value = false
+  try {
+    cinemas.value = await api.cinemas(location.selection.cityCode)
+    activeCinema.value = cinemas.value[0]?.id ?? null
+    screenings.value = []
+    await loadScreenings()
+  } catch (err) {
+    cinemas.value = []
+    screenings.value = []
+    allScreenings.value = []
     error.value = apiError(err)
   } finally {
     loading.value = false
@@ -125,9 +149,9 @@ async function chooseCinema(cinema: Cinema) {
   document.querySelector('.cinema-showtimes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-function chooseDistrict(event: Event) {
-  district.value = (event.target as HTMLSelectElement).value
-  router.replace({ query: { ...route.query, district: district.value === '全城' ? undefined : district.value } })
+function chooseLocation(selection: LocationSelection) {
+  location.setLocation(selection)
+  locationOpen.value = false
 }
 
 function chooseSort(value: 'default' | 'price' | 'name') {
@@ -148,19 +172,28 @@ function changeDate(value: string) {
   loadScreenings()
 }
 
+watch(
+  () => location.selection.cityCode,
+  loadCinemas,
+)
+
 onMounted(load)
 </script>
 
 <template>
   <div class="cinema-page">
     <div class="cinema-toolbar">
-      <label class="mini-city">
+      <button
+        class="mini-city"
+        aria-label="选择城市和区域"
+        :aria-expanded="locationOpen"
+        @click="locationOpen = true"
+      >
         <MapPin :size="14" />
-        <select :value="district" aria-label="选择影院区域" @change="chooseDistrict">
-          <option v-for="item in districts" :key="item">{{ item }}</option>
-        </select>
+        <span>{{ location.selection.cityName.replace(/市$/, '') }}</span>
+        <small>{{ location.districtLabel }}</small>
         <ChevronRight :size="13" />
-      </label>
+      </button>
       <div class="cinema-filter-links">
         <button :class="{ active: !activeFilter }" @click="chooseFilter('')">全部</button>
         <button :class="{ active: activeFilter === 'showing' }" @click="chooseFilter('showing')">今日有场</button>
@@ -193,7 +226,12 @@ onMounted(load)
     <div v-else-if="loading" class="mini-loading">正在读取影院...</div>
     <template v-else>
       <div v-if="!filtered.length" class="mini-empty">
-        <span>没有找到匹配的影院</span>
+        <span>
+          {{ location.selection.districtName
+            ? '这个区域没有匹配的影院'
+            : `${location.selection.cityName}暂无影院` }}
+        </span>
+        <small v-if="!location.selection.districtName">试试其他城市，或切换回上海。</small>
       </div>
       <div v-else class="cinema-picker">
         <div
@@ -275,5 +313,11 @@ onMounted(load)
         </div>
       </section>
     </template>
+    <LocationPicker
+      :open="locationOpen"
+      :selection="location.selection"
+      @close="locationOpen = false"
+      @select="chooseLocation"
+    />
   </div>
 </template>

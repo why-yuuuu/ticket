@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import { Eye, EyeOff, LoaderCircle, LockKeyhole, Phone, X } from 'lucide-vue-next'
+import { Eye, EyeOff, LoaderCircle, LockKeyhole, Phone, ServerOff, X } from 'lucide-vue-next'
 import { api } from '../api'
 import { apiError } from '../api/http'
 import { useAuthStore } from '../stores/auth'
@@ -14,6 +14,9 @@ const demoLoading = ref('')
 const showPassword = ref(false)
 const error = ref('')
 const demoLoginEnabled = ref(false)
+const capabilitiesLoading = ref(false)
+const capabilitiesChecked = ref(false)
+const capabilitiesError = ref(false)
 const form = reactive({
   phone: '',
   password: '',
@@ -30,21 +33,35 @@ const demoHidden =
 
 watch(
   () => ui.loginOpen,
-  async (open) => {
-    if (open) {
-      error.value = ''
-      loading.value = false
-      demoLoading.value = ''
-      form.password = ''
-      try {
-        demoLoginEnabled.value =
-          !demoHidden && (await api.authCapabilities()).demoLoginEnabled
-      } catch {
-        demoLoginEnabled.value = false
-      }
-    }
+  (open) => {
+    if (!open) return
+    error.value = ''
+    loading.value = false
+    demoLoading.value = ''
+    form.password = ''
+    void checkCapabilities()
   },
 )
+
+async function checkCapabilities() {
+  if (demoHidden) {
+    demoLoginEnabled.value = false
+    capabilitiesChecked.value = true
+    capabilitiesError.value = false
+    return
+  }
+  capabilitiesLoading.value = true
+  capabilitiesError.value = false
+  try {
+    demoLoginEnabled.value = (await api.authCapabilities()).demoLoginEnabled
+  } catch {
+    demoLoginEnabled.value = false
+    capabilitiesError.value = true
+  } finally {
+    capabilitiesLoading.value = false
+    capabilitiesChecked.value = true
+  }
+}
 
 async function submit() {
   error.value = ''
@@ -149,6 +166,16 @@ async function quickLogin(phone: string) {
           </button>
         </form>
 
+        <div v-if="mode === 'login' && capabilitiesLoading" class="demo-status">
+          <LoaderCircle class="spin" :size="14" />
+          正在检查本机快捷登录
+        </div>
+        <div v-else-if="mode === 'login' && capabilitiesError" class="demo-status error">
+          <ServerOff :size="14" />
+          <span>暂时无法读取登录能力，请确认后端已启动。</span>
+          <button @click="checkCapabilities">重试</button>
+        </div>
+
         <template v-if="mode === 'login' && demoLoginEnabled">
           <div class="demo-divider"><span>本机快捷登录</span></div>
           <div class="demo-grid">
@@ -167,6 +194,14 @@ async function quickLogin(phone: string) {
           </div>
           <p class="demo-note">仅供本地验收，点击角色直接进入；日常登录和注册不受影响。</p>
         </template>
+        <p
+          v-else-if="mode === 'login' && capabilitiesChecked && !capabilitiesError && !demoHidden"
+          class="demo-note"
+        >
+          本机快捷登录未开启。可在终端从项目根目录运行
+          <code>.\scripts\run-backend.ps1 -Demo</code>
+          后重试。
+        </p>
 
         <button class="text-switch" @click="mode = mode === 'login' ? 'register' : 'login'">
           {{ mode === 'login' ? '还没有账号？立即注册' : '已有账号？返回登录' }}

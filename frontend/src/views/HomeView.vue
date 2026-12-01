@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import {
   ChevronRight,
   Clapperboard,
@@ -13,7 +13,10 @@ import { api } from '../api'
 import { apiError } from '../api/http'
 import type { Cinema, CouponOffer, Movie } from '../api/types'
 import { minutes } from '../lib/format'
+import type { LocationSelection } from '../lib/regions'
+import { useLocationStore } from '../stores/location'
 import { useUiStore } from '../stores/ui'
+import LocationPicker from '../components/LocationPicker.vue'
 
 const movies = ref<Movie[]>([])
 const cinemas = ref<Cinema[]>([])
@@ -21,13 +24,13 @@ const offers = ref<CouponOffer[]>([])
 const loading = ref(true)
 const error = ref('')
 const ui = useUiStore()
-const city = ref('上海')
-const district = ref('全城')
-const districts = ['全城', '静安区', '徐汇区', '浦东新区', '杨浦区', '长宁区', '闵行区']
+const location = useLocationStore()
+const locationOpen = ref(false)
 
 const visibleCinemas = computed(() =>
   cinemas.value.filter((cinema) =>
-    district.value === '全城' || cinema.address.includes(district.value),
+    !location.selection.districtName
+      || cinema.address.includes(location.selection.districtName),
   ),
 )
 
@@ -38,11 +41,20 @@ const averageRating = computed(() => {
 })
 const featured = computed(() => movies.value[0])
 
+async function loadCinemas() {
+  error.value = ''
+  try {
+    cinemas.value = await api.cinemas(location.selection.cityCode)
+  } catch (err) {
+    error.value = apiError(err)
+  }
+}
+
 onMounted(async () => {
   try {
     const [movieList, cinemaList] = await Promise.all([
       api.movies(),
-      api.cinemas(),
+      api.cinemas(location.selection.cityCode),
     ])
     movies.value = movieList
     cinemas.value = cinemaList
@@ -54,8 +66,14 @@ onMounted(async () => {
   offers.value = await api.couponOffers().catch(() => [])
 })
 
-function changeDistrict(event: Event) {
-  district.value = (event.target as HTMLSelectElement).value
+watch(
+  () => location.selection.cityCode,
+  loadCinemas,
+)
+
+function chooseLocation(selection: LocationSelection) {
+  location.setLocation(selection)
+  locationOpen.value = false
 }
 </script>
 
@@ -64,13 +82,18 @@ function changeDistrict(event: Event) {
     <section class="home-top">
       <div class="home-location">
         <MapPin :size="16" />
-        <select v-model="city" aria-label="选择城市"><option>上海</option></select>
-        <select :value="district" aria-label="选择区域" @change="changeDistrict">
-          <option v-for="item in districts" :key="item">{{ item }}</option>
-        </select>
+        <button
+          class="home-location-trigger"
+          aria-label="选择城市和区域"
+          :aria-expanded="locationOpen"
+          @click="locationOpen = true"
+        >
+          <span>{{ location.selection.cityName.replace(/市$/, '') }}</span>
+          <small>{{ location.districtLabel }}</small>
+        </button>
         <ChevronRight :size="14" />
       </div>
-      <RouterLink :to="{ path: '/cinemas', query: { district: district === '全城' ? undefined : district } }" class="home-search">
+      <RouterLink :to="{ path: '/cinemas' }" class="home-search">
         <Search :size="17" />
         <span>搜索影片、影院</span>
       </RouterLink>
@@ -91,7 +114,7 @@ function changeDistrict(event: Event) {
       <div class="home-banner-copy">
         <span>本周观影提案</span>
         <h1>挑一部好电影，<br />把今晚留给银幕。</h1>
-        <RouterLink :to="{ path: '/cinemas', query: { district: district === '全城' ? undefined : district } }">立即选座 <ChevronRight :size="15" /></RouterLink>
+        <RouterLink :to="{ path: '/cinemas' }">立即选座 <ChevronRight :size="15" /></RouterLink>
       </div>
       <div class="home-banner-stats">
         <div><strong>{{ movies.length }}</strong><span>部热映</span></div>
@@ -188,9 +211,19 @@ function changeDistrict(event: Event) {
           <span class="mini-cinema-action">选场次 <ChevronRight :size="14" /></span>
         </RouterLink>
         <div v-if="!visibleCinemas.length" class="mini-empty">
-          <span>这个区域暂无影院，试试全城或其他区域。</span>
+          <span>
+            {{ location.selection.districtName
+              ? '这个区域暂无影院，试试全城或其他区域。'
+              : `${location.selection.cityName}暂无影院，试试其他城市。` }}
+          </span>
         </div>
       </div>
     </section>
+    <LocationPicker
+      :open="locationOpen"
+      :selection="location.selection"
+      @close="locationOpen = false"
+      @select="chooseLocation"
+    />
   </div>
 </template>
