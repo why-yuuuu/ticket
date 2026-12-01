@@ -87,6 +87,7 @@
 - CI 曾因 GitHub 运行器下载 Maven 归档瞬时失败而红，不是测试失败；Maven Wrapper 已改为 curl 优先并带 3 次重试，工作流升级到 `actions/setup-java@v5`。
 - CI 修复提交 `ed89863` 已推送，GitHub Actions 运行 `46582188716` 为 `success`；Ubuntu 运行器上的 Wrapper 下载、33 个后端测试与前端生产构建均通过。
 - 本轮完成观众端信息架构调整：新增 `/coupons` 独立领券页，个人页卡包与领券入口分离；影评组件嵌入影片详情“简介 / 影评”标签，旧 `/reviews` 路由保留兼容重定向；登录头像增加账号菜单和只读账号信息弹窗。`scripts/verify-ui-interactions.mjs` 已验证优惠券 9 张、旧影评链接重定向、影评真实数据、头像菜单，页面级横向溢出为 0；`scripts/capture-redesign.mjs` 的 22 个观众/运营页面与视口组合通过 390x844 与 1440x900 检查。
+- 上述功能已提交并推送为 `173b483 feat: refine coupon and review navigation`，GitHub Actions 运行 `46588388254` 为 `success`。
 - 本轮提交 `fb82cc4` 已推送 `main`，GitHub Actions 运行 `46577853419`（第 20 次）为 `success`；全量 33 个后端测试通过，前端生产构建通过，密钥扫描通过。交接记录提交 `5f2687c` 也已推送，`main` 与 `origin/main` 同步，最新 CI 徽章为 `passing`。
 - 本轮新增运营工作台深化：影片搜索/编辑/上下架、影厅新增/编辑与模板生成、未售票场次编辑、订单详情与整单核销、点评隐藏/恢复、区间票房与影厅上座率。
 - 新增 V12 修复历史“所有票已核销但订单仍待核销”的汇总状态，V13 增加影片类型、导演和主演字段。
