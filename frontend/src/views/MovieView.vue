@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Heart,
   MapPin,
+  MessageSquareText,
   TicketCheck,
 } from 'lucide-vue-next'
 import { api } from '../api'
@@ -15,6 +16,7 @@ import type { Cinema, Movie, Screening } from '../api/types'
 import { dateLabel, localDate, minutes, time } from '../lib/format'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
+import MovieReviews from '../components/MovieReviews.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -31,6 +33,11 @@ const error = ref('')
 const favorite = ref(false)
 const favoriteLoading = ref(false)
 const dates = ref<{ value: string; label: string; weekday: string }[]>([])
+const activeTab = ref<'about' | 'reviews'>(route.query.tab === 'reviews' ? 'reviews' : 'about')
+const synopsisExpanded = ref(false)
+const composeTicket = computed(() =>
+  typeof route.query.ticket === 'string' ? route.query.ticket : '',
+)
 
 const today = new Date()
 for (let i = 0; i < 5; i += 1) {
@@ -125,6 +132,24 @@ onMounted(async () => {
 })
 
 watch(selectedDate, loadScreenings)
+watch(
+  () => route.query.tab,
+  (tab) => {
+    activeTab.value = tab === 'reviews' ? 'reviews' : 'about'
+  },
+)
+
+function jumpToSection() {
+  document.getElementById(activeTab.value === 'reviews' ? 'reviews' : 'screenings')
+    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function chooseTab(tab: 'about' | 'reviews') {
+  activeTab.value = tab
+  const query = { ...route.query, tab: tab === 'reviews' ? 'reviews' : undefined }
+  if (tab === 'about') delete query.tab
+  router.replace({ query })
+}
 </script>
 
 <template>
@@ -176,19 +201,49 @@ watch(selectedDate, loadScreenings)
               </div>
             </div>
           </div>
-          <div class="mini-detail-synopsis">
+          <div class="mini-detail-tabs" role="tablist" aria-label="影片信息">
+            <button
+              role="tab"
+              :aria-selected="activeTab === 'about'"
+              :class="{ active: activeTab === 'about' }"
+              @click="chooseTab('about')"
+            >
+              简介
+            </button>
+            <button
+              role="tab"
+              :aria-selected="activeTab === 'reviews'"
+              :class="{ active: activeTab === 'reviews' }"
+              @click="chooseTab('reviews')"
+            >
+              影评
+            </button>
+          </div>
+          <div
+            v-if="activeTab === 'about'"
+            class="mini-detail-synopsis"
+            :class="{ collapsed: !synopsisExpanded }"
+          >
             <div><strong>剧情简介</strong><span>ABOUT THE FILM</span></div>
             <p>{{ movie.synopsis }}</p>
+            <button class="synopsis-toggle" @click="synopsisExpanded = !synopsisExpanded">
+              {{ synopsisExpanded ? '收起' : '展开' }}
+            </button>
           </div>
-          <a href="#screenings" class="mini-detail-cta">
-            <TicketCheck :size="17" />
-            选择影院与场次
+          <button class="mini-detail-cta" @click="jumpToSection">
+            <MessageSquareText v-if="activeTab === 'reviews'" :size="17" />
+            <TicketCheck v-else :size="17" />
+            {{ activeTab === 'reviews' ? '查看观众影评' : '选择影院与场次' }}
             <ChevronRight :size="16" />
-          </a>
+          </button>
         </div>
       </section>
 
-      <section id="screenings" class="page schedule-section mini-schedule-section">
+      <section
+        v-if="activeTab === 'about'"
+        id="screenings"
+        class="page schedule-section mini-schedule-section"
+      >
         <div class="schedule-head">
           <div>
             <span class="section-kicker">CHOOSE A SHOW</span>
@@ -264,6 +319,14 @@ watch(selectedDate, loadScreenings)
           <span>{{ dateLabel(selectedDate + 'T12:00:00') }}</span>
           <ChevronRight :size="15" />
         </div>
+      </section>
+
+      <section v-else id="reviews" class="page movie-detail-reviews">
+        <MovieReviews
+          :movie-id="movie.id"
+          :movie-title="movie.title"
+          :compose-ticket="composeTicket"
+        />
       </section>
     </template>
   </div>

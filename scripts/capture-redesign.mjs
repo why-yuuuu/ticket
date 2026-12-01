@@ -21,7 +21,8 @@ async function shot(name, route, viewport, session, options = {}) {
     }, session)
   }
   const page = await context.newPage()
-  await page.goto(baseUrl + route, { waitUntil: 'networkidle' })
+  await page.goto(baseUrl + route, { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(450)
   if (options.openLogin) {
     await page.getByRole('button', { name: /登录/ }).first().click()
     await page.getByRole('dialog', { name: '登录幕间' }).waitFor()
@@ -99,7 +100,8 @@ const phone = { width: 390, height: 844 }
 const results = []
 results.push(['phone-home', await shot('phone-home', '/', phone)])
 results.push(['phone-cinemas', await shot('phone-cinemas', '/cinemas', phone)])
-results.push(['phone-reviews', await shot('phone-reviews', '/reviews', phone, null)])
+results.push(['phone-movie-reviews', await shot('phone-movie-reviews', '/movies/1?tab=reviews', phone, null)])
+results.push(['phone-coupons', await shot('phone-coupons', '/coupons', phone, userSession)])
 results.push(['phone-account', await shot('phone-account', '/account?tab=tickets', phone, userSession)])
 results.push(['phone-booking', await shot('phone-booking', `/booking/${screeningId}`, phone, userSession)])
 results.push(['phone-login', await shot('phone-login', '/', phone, null, { openLogin: true })])

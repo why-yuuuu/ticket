@@ -11,11 +11,14 @@ const context = await browser.newContext({ viewport: { width: 390, height: 844 }
 const page = await context.newPage()
 const result = (name, value) => console.log(`${name}: ${JSON.stringify(value)}`)
 
-await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' })
+await page.goto('http://localhost:5173/', { waitUntil: 'domcontentloaded' })
+await page.locator('.mini-movie-card').first().waitFor()
 result('home', await page.evaluate(() => ({
   overflow: document.documentElement.scrollWidth - innerWidth,
   location: document.querySelector('.home-location')?.innerText,
   buy: document.querySelector('.mini-buy')?.innerText,
+  buyHeight: Math.round(document.querySelector('.mini-buy')?.getBoundingClientRect().height ?? 0),
+  bottomNav: Array.from(document.querySelectorAll('.bottom-nav a')).map((item) => item.textContent?.trim()),
 })))
 await page.locator('.home-location-trigger').click()
 await page.getByRole('dialog', { name: '选择观影地区' }).waitFor()
@@ -77,7 +80,8 @@ result('cinemaLocationPicker', {
 await page.getByRole('button', { name: '关闭地区选择' }).click()
 await page.screenshot({ path: 'artifacts/current-cinema.png', fullPage: true })
 
-await page.goto('http://localhost:5173/movies/1', { waitUntil: 'networkidle' })
+await page.goto('http://localhost:5173/movies/1', { waitUntil: 'domcontentloaded' })
+await page.locator('.mini-detail-favorite').waitFor()
 result('favoriteLabel', await page.locator('.mini-detail-favorite').getAttribute('aria-label'))
 await page.locator('.mini-detail-favorite').click()
 await page.waitForTimeout(200)
@@ -97,7 +101,8 @@ await context.addInitScript((session) => {
   localStorage.setItem('curtain_token', session.token)
   localStorage.setItem('curtain_user', JSON.stringify(session.user))
 }, login)
-await page.goto('http://localhost:5173/movies/1', { waitUntil: 'networkidle' })
+await page.goto('http://localhost:5173/movies/1', { waitUntil: 'domcontentloaded' })
+await page.locator('.mini-detail-favorite').waitFor()
 await page.locator('.mini-detail-favorite').click()
 await page.waitForFunction(() =>
   document.querySelector('.mini-detail-favorite')?.getAttribute('aria-label') === '取消收藏',
@@ -105,7 +110,36 @@ await page.waitForFunction(() =>
 result('favoriteAfterAdd', await page.locator('.mini-detail-favorite').getAttribute('aria-label'))
 await page.screenshot({ path: 'artifacts/current-movie-favorite.png', fullPage: true })
 
-await page.goto('http://localhost:5173/account', { waitUntil: 'networkidle' })
+await page.goto('http://localhost:5173/movies/2?tab=reviews', { waitUntil: 'domcontentloaded' })
+await page.locator('.movie-review-item').first().waitFor()
+result('movieReviews', {
+  heading: await page.locator('.movie-review-head h2').innerText(),
+  reviewCount: await page.locator('.movie-review-item').count(),
+  reviewText: await page.locator('.movie-review-item > p').first().innerText(),
+  inlineUrl: page.url(),
+  overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+})
+await page.screenshot({ path: 'artifacts/current-movie-reviews.png', fullPage: true })
+
+await page.goto('http://localhost:5173/reviews?movieId=2', { waitUntil: 'domcontentloaded' })
+await page.waitForURL('**/movies/2?tab=reviews')
+await page.locator('.movie-review-section').waitFor()
+result('legacyReviewRedirect', {
+  url: page.url(),
+  inlineReviews: await page.locator('.movie-review-section').count(),
+})
+
+await page.goto('http://localhost:5173/coupons', { waitUntil: 'domcontentloaded' })
+await page.locator('.coupon-view').waitFor()
+await page.locator('.coupon-ticket').first().waitFor()
+result('couponPage', {
+  cards: await page.locator('.coupon-ticket').count(),
+  bottomNav: await page.locator('.bottom-nav a').nth(2).innerText(),
+  overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+})
+await page.screenshot({ path: 'artifacts/current-coupons.png', fullPage: true })
+
+await page.goto('http://localhost:5173/account', { waitUntil: 'domcontentloaded' })
 await page.locator('.account-tabs').waitFor()
 await page.getByRole('button', { name: /我的收藏/ }).click()
 await page.locator('.favorite-card').first().waitFor()
@@ -114,6 +148,19 @@ result('favoritePage', {
   overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
 })
 await page.screenshot({ path: 'artifacts/current-favorite-page.png', fullPage: true })
+
+await page.locator('.mini-avatar').click()
+await page.locator('.account-popover').waitFor()
+result('accountMenu', {
+  items: await page.locator('.account-popover > button').allTextContents(),
+  overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+})
+await page.screenshot({ path: 'artifacts/current-account-menu.png', fullPage: true })
+await page.getByRole('button', { name: /账号信息/ }).click()
+await page.getByRole('dialog', { name: '账号信息' }).waitFor()
+result('accountInfo', await page.locator('.account-info-modal').innerText())
+await page.screenshot({ path: 'artifacts/current-account-info.png', fullPage: true })
+await page.getByRole('button', { name: '完成' }).click()
 
 const adminLogin = await fetch('http://localhost:8080/api/v1/auth/demo-login', {
   method: 'POST',
@@ -124,7 +171,8 @@ await context.addInitScript((session) => {
   localStorage.setItem('curtain_token', session.token)
   localStorage.setItem('curtain_user', JSON.stringify(session.user))
 }, adminLogin)
-await page.goto('http://localhost:5173/ops?tab=movies', { waitUntil: 'networkidle' })
+await page.goto('http://localhost:5173/ops?tab=movies', { waitUntil: 'domcontentloaded' })
+await page.getByRole('button', { name: /新增影片/ }).waitFor()
 await page.getByRole('button', { name: /新增影片/ }).click()
 await page.waitForTimeout(200)
 result('uploadControls', {

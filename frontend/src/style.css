@@ -2712,6 +2712,243 @@ main {
   min-height: 200px;
 }
 
+.coupon-view {
+  padding: 20px 16px 100px;
+}
+
+.coupon-page-hero {
+  padding: 3px 0 18px;
+  border-bottom: 1px solid #e9e4dd;
+}
+
+.coupon-page-hero h1 {
+  margin-top: 4px;
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 900;
+}
+
+.coupon-page-hero p {
+  margin-top: 5px;
+  color: #958d84;
+  font-size: 10px;
+}
+
+.coupon-wallet-link {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 14px;
+  padding: 0 11px;
+  color: #c9503f;
+  background: #fff2ef;
+  border-radius: 100px;
+  font-size: 10px;
+}
+
+.coupon-page-filter {
+  display: flex;
+  gap: 8px;
+  margin: 15px 0 16px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.coupon-page-filter::-webkit-scrollbar {
+  display: none;
+}
+
+.coupon-page-filter button {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 13px;
+  color: #686057;
+  background: #fff;
+  border: 1px solid #e9e4dd;
+  border-radius: 100px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.coupon-page-filter button.active {
+  color: #d64d3b;
+  background: #fff1ed;
+  border-color: #f0c5bc;
+}
+
+.coupon-page-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.coupon-page-empty {
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #a29a91;
+  background: #fff;
+  border: 1px solid #eee9e3;
+  border-radius: 10px;
+  font-size: 10px;
+}
+
+.coupon-page-empty strong {
+  color: #5e574f;
+  font-size: 13px;
+}
+
+.coupon-page-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.coupon-ticket {
+  position: relative;
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 106px;
+  padding: 13px 14px;
+  background: #fff;
+  border: 1px solid #eee4dc;
+  border-radius: 9px;
+}
+
+.coupon-ticket::before,
+.coupon-ticket::after {
+  position: absolute;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  content: '';
+  background: #f7f6f3;
+  border: 1px solid #eee4dc;
+  border-radius: 50%;
+  transform: translateY(-50%);
+}
+
+.coupon-ticket::before {
+  left: -7px;
+  border-left-color: transparent;
+}
+
+.coupon-ticket::after {
+  right: -7px;
+  border-right-color: transparent;
+}
+
+.coupon-ticket-value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 76px;
+  color: #fff;
+  background: #ea604e;
+  border-radius: 6px;
+}
+
+.coupon-ticket-value span,
+.coupon-ticket-value small {
+  font-size: 9px;
+}
+
+.coupon-ticket-value strong {
+  font-family: var(--mono);
+  font-size: 25px;
+  line-height: 1.05;
+}
+
+.coupon-ticket-info {
+  min-width: 0;
+}
+
+.coupon-ticket-kicker {
+  color: #bd9a8f;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.coupon-ticket-info h2 {
+  margin-top: 3px;
+  overflow: hidden;
+  color: #3f3933;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coupon-ticket-info p,
+.coupon-ticket-info > span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  color: #9d948b;
+  font-size: 9px;
+}
+
+.coupon-claim-btn {
+  min-width: 61px;
+  min-height: 32px;
+  padding: 0 9px;
+  color: #fff;
+  background: #e85c49;
+  border: 0;
+  border-radius: 100px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.coupon-claim-btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.coupon-ends {
+  position: absolute;
+  right: 14px;
+  bottom: 11px;
+  color: #b0a69d;
+  font-size: 8px;
+}
+
+.coupon-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 18px;
+  padding: 13px;
+  color: #9e6957;
+  background: #fff3ee;
+  border-radius: 8px;
+}
+
+.coupon-note div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.coupon-note strong {
+  color: #8f5544;
+  font-size: 10px;
+}
+
+.coupon-note span {
+  font-size: 9px;
+}
+
 .coupon-admin-panel {
   margin-bottom: 80px;
 }
@@ -4786,10 +5023,122 @@ main {
   height: 32px;
   display: grid;
   place-items: center;
+  padding: 0;
   color: #fff;
   background: #25221e;
+  border: 0;
   border-radius: 50%;
   font-size: 12px;
+  cursor: pointer;
+}
+
+.mini-account-wrap {
+  position: relative;
+}
+
+.account-popover {
+  position: absolute;
+  top: calc(100% + 9px);
+  right: 0;
+  z-index: 48;
+  width: min(224px, calc(100vw - 28px));
+  overflow: hidden;
+  padding: 5px;
+  background: #fff;
+  border: 1px solid #ebe6df;
+  border-radius: 10px;
+  box-shadow: 0 14px 38px rgba(38, 30, 24, 0.16);
+}
+
+.account-popover-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 4px;
+  padding: 10px 11px 11px;
+  border-bottom: 1px solid #f1eeea;
+}
+
+.account-popover-head span {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.account-popover-head small {
+  color: #9b938a;
+  font-family: var(--mono);
+  font-size: 9px;
+}
+
+.account-popover > button {
+  width: 100%;
+  min-height: 39px;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  color: #4d4741;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.account-popover > button:hover {
+  background: #f7f4f0;
+}
+
+.account-popover > button.danger {
+  color: #ce5241;
+  border-top: 1px solid #f1eeea;
+  border-radius: 0 0 6px 6px;
+}
+
+.account-info-modal {
+  position: relative;
+  width: min(380px, 100%);
+  padding: 28px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.account-info-modal .modal-close {
+  position: absolute;
+  top: 13px;
+  right: 13px;
+}
+
+.account-info-modal h2 {
+  margin-top: 4px;
+  font-family: var(--serif);
+  font-size: 27px;
+}
+
+.account-info-modal dl {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 13px;
+  margin: 22px 0;
+  padding: 15px;
+  background: #faf8f5;
+  border: 1px solid #eee9e3;
+  border-radius: 8px;
+}
+
+.account-info-modal dt {
+  color: #989087;
+  font-size: 10px;
+}
+
+.account-info-modal dd {
+  overflow-wrap: anywhere;
+  color: #39332d;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .mini-main {
@@ -5132,8 +5481,10 @@ main {
 .mini-buy {
   width: 100%;
   min-height: 27px;
-  display: grid;
+  display: flex;
   place-items: center;
+  align-items: center;
+  justify-content: center;
   margin-top: 7px;
   color: #d94e3d;
   background: #fff;
@@ -5141,6 +5492,7 @@ main {
   border-radius: 5px;
   font-size: 11px;
   font-weight: 600;
+  line-height: 1;
   cursor: pointer;
 }
 
@@ -6038,6 +6390,305 @@ main {
   border-radius: 8px;
 }
 
+.mini-detail-tabs {
+  display: flex;
+  gap: 24px;
+  margin-top: auto;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.mini-detail-tabs button {
+  position: relative;
+  min-height: 36px;
+  padding: 0 2px;
+  color: rgba(255, 255, 255, 0.64);
+  background: transparent;
+  border: 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.mini-detail-tabs button.active {
+  color: #fff;
+  font-weight: 600;
+}
+
+.mini-detail-tabs button.active::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  content: '';
+  background: #ee5d4b;
+}
+
+.mini-detail-review-teaser {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 13px;
+  color: #f3e9dc;
+  background: rgba(35, 31, 28, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+}
+
+.mini-detail-review-teaser > svg {
+  flex: 0 0 auto;
+  color: #ef735e;
+}
+
+.mini-detail-review-teaser div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mini-detail-review-teaser strong {
+  font-size: 11px;
+}
+
+.mini-detail-review-teaser span {
+  color: #b4a99c;
+  font-size: 9px;
+}
+
+.movie-detail-reviews {
+  padding: 24px 16px 12px;
+}
+
+.movie-review-section {
+  padding-bottom: 15px;
+}
+
+.movie-review-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.movie-review-head h2 {
+  margin-top: 3px;
+  font-family: var(--serif);
+  font-size: 25px;
+}
+
+.movie-review-head p {
+  margin-top: 4px;
+  color: #9a9188;
+  font-size: 10px;
+}
+
+.movie-review-head > .btn {
+  flex: 0 0 auto;
+}
+
+.movie-review-filters {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.movie-review-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.movie-review-filters button {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 14px;
+  color: #665f58;
+  background: #fff;
+  border: 1px solid #e9e4dd;
+  border-radius: 100px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.movie-review-filters button.active {
+  color: #d84e3c;
+  background: #fff2ee;
+  border-color: #f2c6bd;
+}
+
+.movie-review-summary {
+  display: grid;
+  grid-template-columns: 98px minmax(0, 1fr);
+  align-items: center;
+  gap: 17px;
+  margin-top: 16px;
+  padding: 17px;
+  background: #fff;
+  border: 1px solid #eee9e3;
+  border-radius: 10px;
+}
+
+.movie-review-score > strong {
+  font-family: var(--serif);
+  font-size: 34px;
+  line-height: 1;
+}
+
+.movie-review-score > span {
+  color: #a69e95;
+  font-size: 11px;
+}
+
+.movie-review-score .review-stars {
+  display: flex;
+  gap: 2px;
+  margin-top: 7px;
+  color: #f3b73c;
+}
+
+.movie-review-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.movie-review-bars > div {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 7px;
+  color: #958d84;
+  font-size: 8px;
+}
+
+.movie-review-bars strong {
+  color: #6e665e;
+  font-family: var(--mono);
+  font-size: 8px;
+  text-align: right;
+}
+
+.movie-review-rule {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 10px;
+  color: #8a8279;
+  border-top: 1px solid #f1ede7;
+  font-size: 9px;
+}
+
+.movie-review-rule svg {
+  color: #76a990;
+}
+
+.movie-review-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.movie-review-empty {
+  min-height: 170px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 16px;
+  color: #a29a92;
+  background: #fff;
+  border: 1px solid #eee9e3;
+  border-radius: 10px;
+  font-size: 10px;
+}
+
+.movie-review-empty strong {
+  color: #605952;
+  font-size: 12px;
+}
+
+.movie-review-list {
+  margin-top: 18px;
+}
+
+.movie-review-item {
+  padding: 17px 0;
+  border-bottom: 1px solid #ebe6df;
+}
+
+.movie-review-item header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.movie-review-item .review-author > span {
+  width: 35px;
+  height: 35px;
+  color: #fff;
+  background: #37312c;
+}
+
+.movie-review-item .review-author small {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 3px;
+}
+
+.movie-review-stars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: #efb033;
+}
+
+.movie-review-stars span {
+  margin-left: 3px;
+  color: #a39a91;
+  font-family: var(--mono);
+  font-size: 8px;
+}
+
+.movie-review-item > p {
+  margin: 11px 0 9px 44px;
+  color: #514a43;
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.movie-review-item footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 11px;
+  margin-left: 44px;
+  color: #a29a91;
+  font-size: 8px;
+}
+
+.movie-review-item footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.movie-review-more {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 12px;
+  color: #c85544;
+  background: #fff3ef;
+  border: 1px solid #f3d7d0;
+  border-radius: 7px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
 .mini-detail-synopsis div {
   display: flex;
   align-items: baseline;
@@ -6063,6 +6714,22 @@ main {
   line-height: 1.7;
 }
 
+.mini-detail-synopsis.collapsed p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.synopsis-toggle {
+  padding: 3px 0 0;
+  color: #eb8c7c;
+  background: transparent;
+  border: 0;
+  font-size: 9px;
+  cursor: pointer;
+}
+
 .mini-detail-cta {
   min-height: 45px;
   display: flex;
@@ -6070,11 +6737,14 @@ main {
   justify-content: center;
   gap: 7px;
   margin-top: auto;
+  padding: 0;
   color: #fff;
   background: #ee5d4b;
+  border: 0;
   border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
+  cursor: pointer;
 }
 
 .mini-schedule-section {
@@ -8520,6 +9190,46 @@ main {
 }
 
 @media (max-width: 680px) {
+  .coupon-ticket {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .coupon-ticket-value {
+    min-height: 70px;
+  }
+
+  .coupon-ticket-value strong {
+    font-size: 22px;
+  }
+
+  .coupon-claim-btn {
+    grid-column: 2;
+    justify-self: start;
+    min-height: 30px;
+    margin-top: 2px;
+  }
+
+  .coupon-ticket {
+    padding-bottom: 27px;
+  }
+
+  .movie-review-summary {
+    grid-template-columns: 86px minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .movie-review-item > p,
+  .movie-review-item footer {
+    margin-left: 0;
+  }
+
+  .movie-review-item > p {
+    margin-top: 12px;
+  }
+
   .mini-quick {
     gap: 8px;
   }

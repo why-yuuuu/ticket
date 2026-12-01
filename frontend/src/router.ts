@@ -12,6 +12,11 @@ const router = createRouter({
     { path: '/', name: 'home', component: HomeView },
     { path: '/cinemas', name: 'cinemas', component: CinemaView },
     {
+      path: '/coupons',
+      name: 'coupons',
+      component: () => import('./views/CouponView.vue'),
+    },
+    {
       path: '/movies/:id',
       name: 'movie',
       component: () => import('./views/MovieView.vue'),
@@ -37,8 +42,18 @@ const router = createRouter({
     {
       path: '/reviews',
       name: 'reviews',
-      component: () => import('./views/ReviewsView.vue'),
-      meta: { top: true },
+      redirect: (to) => {
+        const movieId = Number(to.query.movieId)
+        return movieId
+          ? {
+              path: `/movies/${movieId}`,
+              query: {
+                ...(to.query.ticket ? { ticket: String(to.query.ticket) } : {}),
+                tab: 'reviews',
+              },
+            }
+          : { path: '/' }
+      },
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

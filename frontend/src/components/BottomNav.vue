@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { Clapperboard, Home, MapPin, UserRound } from 'lucide-vue-next'
+import { Home, MapPin, TicketPercent, UserRound } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 
 const route = useRoute()
@@ -9,7 +9,7 @@ const auth = useAuthStore()
 const items = computed(() => [
   { to: '/', label: '首页', icon: Home, active: route.path === '/' || route.path.startsWith('/movies/') },
   { to: '/cinemas', label: '影院', icon: MapPin, active: route.path === '/cinemas' },
-  { to: '/reviews', label: '影评', icon: Clapperboard, active: route.path === '/reviews' },
+  { to: '/coupons', label: '优惠券', icon: TicketPercent, active: route.path === '/coupons' },
   { to: '/account', label: '我的', icon: UserRound, active: route.path === '/account' },
 ])
 </script>

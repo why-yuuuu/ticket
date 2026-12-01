@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
   BarChart3,
+  ChevronRight,
   Clapperboard,
   ChevronDown,
   ChevronLeft,
@@ -17,7 +18,9 @@ import {
   MessageSquareText,
   TicketPercent,
   Ticket,
+  UserCog,
   UserRound,
+  WalletCards,
 } from 'lucide-vue-next'
 import BottomNav from './components/BottomNav.vue'
 import LoginModal from './components/LoginModal.vue'
@@ -29,6 +32,9 @@ const auth = useAuthStore()
 const ui = useUiStore()
 const route = useRoute()
 const router = useRouter()
+const accountMenuOpen = ref(false)
+const accountModalOpen = ref(false)
+const accountMenu = ref<HTMLElement | null>(null)
 
 const isOps = computed(() => route.path.startsWith('/ops'))
 const canOperate = computed(() => auth.user?.roles.includes('CINEMA_ADMIN') ?? false)
@@ -73,9 +79,29 @@ const activeOpsTab = computed({
 
 onMounted(() => {
   if (auth.token) auth.fetchMe()
+  document.addEventListener('pointerdown', closeAccountMenu)
+})
+
+function closeAccountMenu(event?: PointerEvent) {
+  if (event && accountMenu.value?.contains(event.target as Node)) return
+  accountMenuOpen.value = false
+}
+
+function toggleAccountMenu() {
+  accountMenuOpen.value = !accountMenuOpen.value
+}
+
+function goTo(path: string) {
+  accountMenuOpen.value = false
+  router.push(path)
+}
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', closeAccountMenu)
 })
 
 function logout() {
+  accountMenuOpen.value = false
   auth.logout()
   ui.toast('已退出登录', 'neutral')
   if (isOps.value) router.push('/')
@@ -172,15 +198,47 @@ function logout() {
         <strong>幕间</strong>
       </RouterLink>
       <strong v-if="route.meta.top" class="mini-subpage-title">
-        {{ route.path.startsWith('/booking') ? '选择座位' : route.path.startsWith('/account') ? '我的' : route.path.startsWith('/reviews') ? '影评' : '影片详情' }}
+        {{ route.path.startsWith('/booking') ? '选择座位' : route.path.startsWith('/account') ? '我的' : '影片详情' }}
       </strong>
       <div class="mini-header-actions">
         <button v-if="!auth.isLoggedIn" class="mini-login" @click="ui.openLogin()">
           <UserRound :size="15" /> 登录
         </button>
-        <RouterLink v-else to="/account" class="mini-avatar">
-          {{ auth.user?.nickname.slice(0, 1) }}
-        </RouterLink>
+        <div v-else ref="accountMenu" class="mini-account-wrap">
+          <button
+            class="mini-avatar"
+            aria-label="打开账号菜单"
+            :aria-expanded="accountMenuOpen"
+            @click.stop="toggleAccountMenu"
+          >
+            {{ auth.user?.nickname.slice(0, 1) }}
+          </button>
+          <div v-if="accountMenuOpen" class="account-popover">
+            <div class="account-popover-head">
+              <span>{{ auth.user?.nickname }}</span>
+              <small>{{ auth.user?.phone }}</small>
+            </div>
+            <button @click="goTo('/account')">
+              <UserRound :size="15" />
+              个人主页
+              <ChevronRight :size="13" />
+            </button>
+            <button @click="goTo('/account?tab=coupons')">
+              <WalletCards :size="15" />
+              我的卡包
+              <ChevronRight :size="13" />
+            </button>
+            <button @click="accountMenuOpen = false; accountModalOpen = true">
+              <UserCog :size="15" />
+              账号信息
+              <ChevronRight :size="13" />
+            </button>
+            <button class="danger" @click="logout">
+              <LogOut :size="15" />
+              退出登录
+            </button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -193,6 +251,24 @@ function logout() {
       运营工作台
     </RouterLink>
     <BottomNav v-if="!route.path.startsWith('/booking/')" />
+    <div v-if="accountModalOpen" class="modal-backdrop" @click.self="accountModalOpen = false">
+      <section class="account-info-modal" role="dialog" aria-modal="true" aria-labelledby="account-info-title">
+        <button class="modal-close icon-btn" aria-label="关闭" @click="accountModalOpen = false">
+          <ChevronLeft :size="18" />
+        </button>
+        <span class="section-kicker">ACCOUNT</span>
+        <h2 id="account-info-title">账号信息</h2>
+        <dl>
+          <dt>昵称</dt>
+          <dd>{{ auth.user?.nickname }}</dd>
+          <dt>手机号</dt>
+          <dd>{{ auth.user?.phone }}</dd>
+          <dt>账号角色</dt>
+          <dd>{{ auth.user?.roles.includes('CINEMA_ADMIN') ? '影院运营' : '观众' }}</dd>
+        </dl>
+        <button class="btn btn-primary btn-block" @click="accountModalOpen = false">完成</button>
+      </section>
+    </div>
     <LoginModal />
     <ToastStack />
   </div>

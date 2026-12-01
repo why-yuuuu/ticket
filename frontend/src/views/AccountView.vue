@@ -16,7 +16,7 @@ import {
 } from 'lucide-vue-next'
 import { api } from '../api'
 import { apiError } from '../api/http'
-import type { CouponOffer, Movie, MyCoupon, Order, Screening, Ticket } from '../api/types'
+import type { Movie, MyCoupon, Order, Screening, Ticket } from '../api/types'
 import {
   fullDateTime,
   money,
@@ -39,12 +39,10 @@ const orders = ref<Order[]>([])
 const tickets = ref<Ticket[]>([])
 const coupons = ref<MyCoupon[]>([])
 const favorites = ref<Movie[]>([])
-const offers = ref<CouponOffer[]>([])
 const screenings = ref<Map<number, Screening>>(new Map())
 const movies = ref<Map<number, Movie>>(new Map())
 const loading = ref(true)
 const acting = ref('')
-const claiming = ref(0)
 const error = ref('')
 
 const visibleTickets = computed(() =>
@@ -56,10 +54,6 @@ const paidTotal = computed(() =>
     .filter((order) => ['PAID', 'TICKET_ISSUED', 'USED'].includes(order.status))
     .reduce((sum, order) => sum + order.totalAmount, 0),
 )
-const claimableOffers = computed(() => {
-  const claimed = new Set(coupons.value.map((coupon) => coupon.templateId))
-  return offers.value.filter((offer) => !claimed.has(offer.id))
-})
 
 async function load() {
   if (!auth.isLoggedIn) {
@@ -69,17 +63,15 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [orderList, ticketList, couponList, offerList, favoriteList] = await Promise.all([
+    const [orderList, ticketList, couponList, favoriteList] = await Promise.all([
       api.orders(),
       api.tickets(),
       api.myCoupons(),
-      api.couponOffers(),
       api.favorites(),
     ])
     orders.value = orderList
     tickets.value = ticketList
     coupons.value = couponList
-    offers.value = offerList
     favorites.value = favoriteList
 
     const screeningIds = [
@@ -158,19 +150,6 @@ async function cancel(order: Order) {
     ui.toast(apiError(err), 'error')
   } finally {
     acting.value = ''
-  }
-}
-
-async function claim(offer: CouponOffer) {
-  claiming.value = offer.id
-  try {
-    await api.claimCoupon(offer.id)
-    ui.toast('优惠券已放入卡包', 'success')
-    await load()
-  } catch (err) {
-    ui.toast(apiError(err), 'error')
-  } finally {
-    claiming.value = 0
   }
 }
 
@@ -359,7 +338,7 @@ onMounted(load)
                 </div>
                 <RouterLink
                   v-if="ticket.status === 'USED' && ticket.movieId"
-                  :to="`/reviews?movieId=${ticket.movieId}&ticket=${ticket.ticketNo}`"
+                  :to="`/movies/${ticket.movieId}?tab=reviews&ticket=${ticket.ticketNo}`"
                   class="ticket-review-link"
                 >
                   <Star :size="13" />
@@ -416,37 +395,6 @@ onMounted(load)
       </div>
 
       <div v-else class="coupon-wallet">
-        <section v-if="claimableOffers.length" class="coupon-section">
-          <div class="coupon-section-head">
-            <div>
-              <span class="section-kicker">CLAIM A PERK</span>
-              <h2>可领取优惠</h2>
-            </div>
-            <BadgePercent :size="21" />
-          </div>
-          <div class="offer-list">
-            <article v-for="offer in claimableOffers" :key="offer.id" class="offer-card">
-              <div class="offer-value">
-                <strong>{{ money(offer.discountAmount) }}</strong>
-                <span>立减</span>
-              </div>
-              <div class="offer-info">
-                <h3>{{ offer.name }}</h3>
-                <p>{{ offer.cinemaName }}</p>
-                <span>满 {{ money(offer.minSpend) }} 可用 · 剩余 {{ offer.remainingStock }} 张</span>
-              </div>
-              <button
-                class="btn btn-primary btn-sm"
-                :disabled="claiming === offer.id"
-                @click="claim(offer)"
-              >
-                <LoaderCircle v-if="claiming === offer.id" class="spin" :size="15" />
-                {{ claiming === offer.id ? '领取中' : '立即领取' }}
-              </button>
-            </article>
-          </div>
-        </section>
-
         <section class="coupon-section">
           <div class="coupon-section-head">
             <div>
@@ -458,7 +406,8 @@ onMounted(load)
           <div v-if="!coupons.length" class="empty-panel coupon-empty">
             <BadgePercent :size="34" />
             <h3>卡包还是空的</h3>
-            <p>上面有可领取的影院优惠，先收下一张。</p>
+            <p>去优惠券页领一张影院专属优惠，再回来使用。</p>
+            <RouterLink to="/coupons" class="btn btn-primary btn-sm">去领优惠券</RouterLink>
           </div>
           <div v-else class="wallet-grid">
             <article

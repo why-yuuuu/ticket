@@ -15,7 +15,6 @@ import type { Cinema, CouponOffer, Movie } from '../api/types'
 import { minutes } from '../lib/format'
 import type { LocationSelection } from '../lib/regions'
 import { useLocationStore } from '../stores/location'
-import { useUiStore } from '../stores/ui'
 import LocationPicker from '../components/LocationPicker.vue'
 
 const movies = ref<Movie[]>([])
@@ -23,7 +22,6 @@ const cinemas = ref<Cinema[]>([])
 const offers = ref<CouponOffer[]>([])
 const loading = ref(true)
 const error = ref('')
-const ui = useUiStore()
 const location = useLocationStore()
 const locationOpen = ref(false)
 
@@ -129,9 +127,9 @@ function chooseLocation(selection: LocationSelection) {
           <span class="mini-eyebrow">TICKET PERKS</span>
           <h2>先领券，再看电影</h2>
         </div>
-        <RouterLink to="/account?tab=coupons" class="mini-more">卡包 <ChevronRight :size="14" /></RouterLink>
+        <RouterLink to="/coupons" class="mini-more">去领券 <ChevronRight :size="14" /></RouterLink>
       </div>
-      <RouterLink to="/account?tab=coupons" class="home-offer">
+      <RouterLink to="/coupons" class="home-offer">
         <div>
           <span>影院专享</span>
           <strong>{{ offers[0].name }}</strong>
@@ -153,7 +151,7 @@ function chooseLocation(selection: LocationSelection) {
         <span class="quick-icon blue"><MapPin :size="20" /></span>
         <strong>附近影院</strong>
       </RouterLink>
-      <RouterLink to="/account?tab=coupons">
+      <RouterLink to="/coupons">
         <span class="quick-icon mint"><TicketPercent :size="20" /></span>
         <strong>领优惠</strong>
       </RouterLink>
@@ -183,7 +181,7 @@ function chooseLocation(selection: LocationSelection) {
           </div>
           <strong>{{ movie.title }}</strong>
           <span class="mini-movie-meta">{{ minutes(movie.durationMinutes) }} · {{ movie.genres?.[0] || '正在热映' }}</span>
-          <span class="mini-buy" @click.prevent="ui.toast('先选择影院和场次，再进入选座', 'neutral')">选场次</span>
+          <span class="mini-buy">选场次</span>
         </RouterLink>
       </div>
     </section>

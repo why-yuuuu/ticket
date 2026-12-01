@@ -13,7 +13,7 @@ const token = process.env.AUDIT_TOKEN;
 const user = process.env.AUDIT_USER;
 const routes = [
   '/',
-  '/reviews',
+  '/movies/2?tab=reviews',
   '/account?tab=coupons',
   '/movies/1',
   '/booking/32',
