@@ -191,12 +191,34 @@ case "${MVNW_PASSWORD:+has-password}" in
 has-password) [ -n "${MVNW_USERNAME-}" ] || MVNW_USERNAME='' MVNW_PASSWORD='' ;;
 esac
 
-if [ -z "${MVNW_USERNAME-}" ] && command -v wget >/dev/null; then
-  verbose "Found wget ... using wget"
-  wget ${__MVNW_QUIET_WGET:+"$__MVNW_QUIET_WGET"} "$distributionUrl" -O "$TMP_DOWNLOAD_DIR/$distributionUrlName" || die "wget: Failed to fetch $distributionUrl"
-elif [ -z "${MVNW_USERNAME-}" ] && command -v curl >/dev/null; then
-  verbose "Found curl ... using curl"
-  curl ${__MVNW_QUIET_CURL:+"$__MVNW_QUIET_CURL"} -f -L -o "$TMP_DOWNLOAD_DIR/$distributionUrlName" "$distributionUrl" || die "curl: Failed to fetch $distributionUrl"
+download_with_retry() {
+  downloader="$1"
+  shift
+  attempt=1
+  while [ "$attempt" -le 3 ]; do
+    verbose "Downloading Maven distribution (attempt $attempt/3)"
+    if "$downloader" "$@"; then
+      return 0
+    fi
+    rm -f -- "$TMP_DOWNLOAD_DIR/$distributionUrlName"
+    attempt=$((attempt + 1))
+    [ "$attempt" -gt 3 ] || sleep 2
+  done
+  return 1
+}
+
+if [ -z "${MVNW_USERNAME-}" ] && command -v curl >/dev/null; then
+  verbose "Found curl ... using curl with retries"
+  download_with_retry curl ${__MVNW_QUIET_CURL:+"$__MVNW_QUIET_CURL"} -f -L \
+    --retry 3 --retry-delay 2 --retry-all-errors \
+    -o "$TMP_DOWNLOAD_DIR/$distributionUrlName" "$distributionUrl" \
+    || die "curl: Failed to fetch $distributionUrl"
+elif [ -z "${MVNW_USERNAME-}" ] && command -v wget >/dev/null; then
+  verbose "Found wget ... using wget with retries"
+  download_with_retry wget ${__MVNW_QUIET_WGET:+"$__MVNW_QUIET_WGET"} \
+    --tries=3 --waitretry=2 --timeout=30 \
+    "$distributionUrl" -O "$TMP_DOWNLOAD_DIR/$distributionUrlName" \
+    || die "wget: Failed to fetch $distributionUrl"
 elif set_java_home; then
   verbose "Falling back to use Java to download"
   javaSource="$TMP_DOWNLOAD_DIR/Downloader.java"
