@@ -56,6 +56,8 @@
 - `scripts/push-main.ps1 -UseLocalToken` 已在不弹出登录窗口的情况下成功推送 `ca7c71c` 与 `a8de616`。
   GitHub Actions 运行 `46559871564` 与 `46559908151` 均为 `success`；本地 `main` 与 `origin/main`
   同为 `a8de616`。
+- 交接记录提交 `cb5e162` 已继续通过 `scripts/push-main.ps1` 自动推送；GitHub Actions 运行
+  `46560003702` 为 `success`。
 - GitHub Actions 运行 `46480124955`（提交 `3b75044`）：29 个后端测试与前端生产构建均成功。
 - Flyway 已在本地执行 V6-V13，当前 schema 版本为 13。
 - 券领取成功；订单原价 10400、优惠 2000、实付 8400；支付后出票 2 张，券变 `USED`。
