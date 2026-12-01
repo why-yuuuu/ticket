@@ -120,6 +120,15 @@ $env:CINEMA_ID = '1'
 node scripts/verify-admin-workflow.mjs
 ```
 
+热路径本地基准（3 轮取中位数，记录座位图读取 P50/P95 与领券并发结果）：
+
+```powershell
+$env:CINEMA_ID = '1'
+node scripts/benchmark-hot-paths.mjs
+```
+
+基准结果写入忽略目录 `artifacts/benchmarks/latest.json`。该脚本使用本机回环，不代表生产 SLA。
+
 ## 目录
 
 ```text
@@ -138,6 +147,7 @@ scripts/        本地基础设施与提交前密钥检查
 - [实施路线与下一步](docs/ROADMAP.md)
 - [学习与复现指南](docs/LEARNING.md)
 - [面试讲法](docs/INTERVIEW.md)
+- [含性能数据的简历素材](docs/RESUME.md)
 - [Git 与密钥安全](docs/SECURITY.md)
 - [图片素材说明](docs/ASSETS.md)
 
