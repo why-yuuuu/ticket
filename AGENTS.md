@@ -24,6 +24,10 @@
 7. 推送后检查 GitHub Actions；若失败，修复后再次提交、推送并复查。
 8. 每个阶段结束前更新 `docs/HANDOFF.md` 的“当前状态”“最近验证”“下一步”，让下一会话无需依赖聊天记录。
 
+推送命令优先使用 `scripts/push-main.ps1`。它先复用 Git 凭据管理器，凭据失效时读取本地、已忽略的
+`github自动提交token.md`，不会把 Token 写入仓库或输出到终端。远程历史发生分歧时仍须先拉取处理，
+不得改为强推。
+
 ## Git 约定
 
 - 远端：`https://github.com/why-yuuuu/ticket.git`，默认分支 `main`。

@@ -15,7 +15,9 @@ try {
     $blockedNames = @(
         '(^|/)\.env$',
         '(^|/)application-(local|secret)\.ya?ml$',
-        '\.(local|pem|key|p12|jks)$'
+        '(^|/)github[^/]*token\.md$',
+        '\.(local|pem|key|p12|jks)$',
+        '\.(sqlite3?|db)$'
     )
     $blocked = $scanFiles | Where-Object {
         $name = $_
