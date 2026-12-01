@@ -6817,6 +6817,29 @@ main {
   font-weight: 600;
 }
 
+.mini-schedule-filter > .schedule-location {
+  gap: 3px;
+  padding: 4px 0;
+  color: #514a43;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.mini-schedule-filter > .schedule-location small {
+  max-width: 54px;
+  overflow: hidden;
+  color: #9a9188;
+  font-size: 9px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-schedule-filter > .schedule-location svg:first-child {
+  color: #e25b49;
+}
+
 .mini-schedule-filter button {
   padding: 4px 9px;
   background: #f1efeb;
@@ -7017,23 +7040,6 @@ main {
   height: 5px;
   background: #e75b49;
   border-radius: 50%;
-}
-
-.ops-entry {
-  position: fixed;
-  right: 17px;
-  bottom: calc(73px + env(safe-area-inset-bottom));
-  z-index: 49;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 32px;
-  padding: 0 11px;
-  color: #fff;
-  background: #28241f;
-  border-radius: 100px;
-  box-shadow: 0 4px 14px rgba(20, 18, 15, 0.18);
-  font-size: 10px;
 }
 
 /* Desktop operations dashboard */

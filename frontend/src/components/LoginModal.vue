@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
 import { Eye, EyeOff, LoaderCircle, LockKeyhole, Phone, ServerOff, X } from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
 import { api } from '../api'
 import { apiError } from '../api/http'
 import { useAuthStore } from '../stores/auth'
@@ -8,6 +9,7 @@ import { useUiStore } from '../stores/ui'
 
 const auth = useAuthStore()
 const ui = useUiStore()
+const router = useRouter()
 const mode = ref<'login' | 'register'>('login')
 const loading = ref(false)
 const demoLoading = ref('')
@@ -73,6 +75,9 @@ async function submit() {
         : await auth.register(form.phone, form.password, form.nickname)
     ui.closeLogin()
     ui.toast(`欢迎回来，${user.nickname}`, 'success')
+    if (user.roles.includes('CINEMA_ADMIN')) {
+      await router.push('/ops')
+    }
   } catch (err) {
     error.value = apiError(err)
   } finally {
@@ -90,6 +95,9 @@ async function quickLogin(phone: string) {
     auth.setSession(result.token, result.user)
     ui.closeLogin()
     ui.toast(`欢迎回来，${result.user.nickname}`, 'success')
+    if (result.user.roles.includes('CINEMA_ADMIN')) {
+      await router.push('/ops')
+    }
   } catch (err) {
     const message = apiError(err)
     error.value =

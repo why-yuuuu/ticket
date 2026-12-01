@@ -50,12 +50,32 @@ result('otherCityEmptyState', {
   empty: await page.locator('.mini-empty').innerText(),
   location: await page.locator('.home-location-trigger').innerText(),
 })
+await page.goto('http://localhost:5173/movies/1', { waitUntil: 'domcontentloaded' })
+await page.locator('.mini-schedule-section').waitFor()
+result('otherCityMovieEmptyState', {
+  location: await page.locator('.schedule-location').innerText(),
+  cinemas: await page.locator('.mini-schedule-filter button').count() - 2,
+  empty: await page.locator('.empty-panel').innerText(),
+  overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+})
+await page.goto('http://localhost:5173/', { waitUntil: 'domcontentloaded' })
+await page.locator('.home-location-trigger').waitFor()
 await page.locator('.home-location-trigger').click()
 await page.getByRole('dialog', { name: '选择观影地区' }).waitFor()
 await page.locator('.location-breadcrumb button').first().click()
 await page.locator('.location-option[data-code="310000"]').click()
 await page.locator('.location-option[data-code="310106"]').click()
 await page.waitForTimeout(200)
+await page.goto('http://localhost:5173/movies/1', { waitUntil: 'domcontentloaded' })
+await page.locator('.mini-schedule-section').waitFor()
+result('movieDistrictCinemas', {
+  location: await page.locator('.schedule-location').innerText(),
+  cinemaFilters: await page.locator('.mini-schedule-filter button').allTextContents(),
+  groups: await page.locator('.mini-schedule-cinema').allTextContents(),
+  overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+})
+await page.goto('http://localhost:5173/', { waitUntil: 'domcontentloaded' })
+await page.locator('.mini-cinema-row').first().waitFor()
 await page.locator('.mini-cinema-row').first().click()
 await page.waitForSelector('.cinema-pick-card')
 result('cinemaUrl', page.url())
@@ -171,6 +191,13 @@ await context.addInitScript((session) => {
   localStorage.setItem('curtain_token', session.token)
   localStorage.setItem('curtain_user', JSON.stringify(session.user))
 }, adminLogin)
+await page.goto('http://localhost:5173/account', { waitUntil: 'domcontentloaded' })
+await page.waitForURL('**/ops')
+result('adminAccountRedirect', {
+  url: page.url(),
+  opsEntry: await page.locator('.ops-entry').count(),
+  backToUser: await page.locator('.ops-back-link').count(),
+})
 await page.goto('http://localhost:5173/ops?tab=movies', { waitUntil: 'domcontentloaded' })
 await page.getByRole('button', { name: /新增影片/ }).waitFor()
 await page.getByRole('button', { name: /新增影片/ }).click()

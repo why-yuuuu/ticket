@@ -2,6 +2,21 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from './views/HomeView.vue'
 import CinemaView from './views/CinemaView.vue'
 
+const TOKEN_KEY = 'curtain_token'
+const USER_KEY = 'curtain_user'
+
+function hasCinemaAdminRole() {
+  try {
+    const user = JSON.parse(localStorage.getItem(USER_KEY) ?? 'null') as
+      | { roles?: string[] }
+      | null
+    return Boolean(localStorage.getItem(TOKEN_KEY))
+      && Boolean(user?.roles?.includes('CINEMA_ADMIN'))
+  } catch {
+    return false
+  }
+}
+
 const router = createRouter({
   history: createWebHistory(),
   scrollBehavior(to, from, savedPosition) {
@@ -57,6 +72,11 @@ const router = createRouter({
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
+})
+
+router.beforeEach((to) => {
+  if (to.path.startsWith('/ops')) return true
+  return hasCinemaAdminRole() ? { path: '/ops' } : true
 })
 
 export default router

@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   LogOut,
   MapPin,
-  PanelLeftClose,
   ReceiptText,
   ScanLine,
   Sofa,
@@ -37,7 +36,6 @@ const accountModalOpen = ref(false)
 const accountMenu = ref<HTMLElement | null>(null)
 
 const isOps = computed(() => route.path.startsWith('/ops'))
-const canOperate = computed(() => auth.user?.roles.includes('CINEMA_ADMIN') ?? false)
 const opsTabs = [
   { key: 'overview', label: '经营概览', icon: LayoutDashboard, group: '工作台' },
   { key: 'screenings', label: '场次排片', icon: Clapperboard, group: '影院' },
@@ -104,7 +102,7 @@ function logout() {
   accountMenuOpen.value = false
   auth.logout()
   ui.toast('已退出登录', 'neutral')
-  if (isOps.value) router.push('/')
+  router.push('/')
 }
 </script>
 
@@ -135,10 +133,6 @@ function logout() {
       </nav>
 
       <div class="ops-sidebar-foot">
-        <RouterLink to="/" class="ops-back-link">
-          <PanelLeftClose :size="16" />
-          返回用户端
-        </RouterLink>
         <button v-if="auth.isLoggedIn" class="ops-logout" @click="logout">
           <LogOut :size="16" />
           退出登录
@@ -218,16 +212,18 @@ function logout() {
               <span>{{ auth.user?.nickname }}</span>
               <small>{{ auth.user?.phone }}</small>
             </div>
-            <button @click="goTo('/account')">
-              <UserRound :size="15" />
-              个人主页
-              <ChevronRight :size="13" />
-            </button>
-            <button @click="goTo('/account?tab=coupons')">
-              <WalletCards :size="15" />
-              我的卡包
-              <ChevronRight :size="13" />
-            </button>
+            <template v-if="!auth.user?.roles.includes('CINEMA_ADMIN')">
+              <button @click="goTo('/account')">
+                <UserRound :size="15" />
+                个人主页
+                <ChevronRight :size="13" />
+              </button>
+              <button @click="goTo('/account?tab=coupons')">
+                <WalletCards :size="15" />
+                我的卡包
+                <ChevronRight :size="13" />
+              </button>
+            </template>
             <button @click="accountMenuOpen = false; accountModalOpen = true">
               <UserCog :size="15" />
               账号信息
@@ -246,10 +242,6 @@ function logout() {
       <RouterView />
     </main>
 
-    <RouterLink v-if="canOperate && route.path === '/account'" to="/ops" class="ops-entry">
-      <Clapperboard :size="16" />
-      运营工作台
-    </RouterLink>
     <BottomNav v-if="!route.path.startsWith('/booking/')" />
     <div v-if="accountModalOpen" class="modal-backdrop" @click.self="accountModalOpen = false">
       <section class="account-info-modal" role="dialog" aria-modal="true" aria-labelledby="account-info-title">

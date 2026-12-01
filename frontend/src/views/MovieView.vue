@@ -14,13 +14,17 @@ import { api } from '../api'
 import { apiError } from '../api/http'
 import type { Cinema, Movie, Screening } from '../api/types'
 import { dateLabel, localDate, minutes, time } from '../lib/format'
+import type { LocationSelection } from '../lib/regions'
 import { useAuthStore } from '../stores/auth'
+import { useLocationStore } from '../stores/location'
 import { useUiStore } from '../stores/ui'
 import MovieReviews from '../components/MovieReviews.vue'
+import LocationPicker from '../components/LocationPicker.vue'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const location = useLocationStore()
 const ui = useUiStore()
 const movie = ref<Movie | null>(null)
 const cinemas = ref<Cinema[]>([])
@@ -32,6 +36,7 @@ const scheduleLoading = ref(false)
 const error = ref('')
 const favorite = ref(false)
 const favoriteLoading = ref(false)
+const locationOpen = ref(false)
 const dates = ref<{ value: string; label: string; weekday: string }[]>([])
 const activeTab = ref<'about' | 'reviews'>(route.query.tab === 'reviews' ? 'reviews' : 'about')
 const synopsisExpanded = ref(false)
@@ -53,10 +58,21 @@ for (let i = 0; i < 5; i += 1) {
 selectedDate.value =
   dates.value.find((day) => day.label === '明天')?.value ?? dates.value[0]?.value ?? ''
 
-const cinemaMap = computed(() => new Map(cinemas.value.map((cinema) => [cinema.id, cinema])))
+const visibleCinemas = computed(() =>
+  cinemas.value.filter(
+    (cinema) =>
+      !location.selection.districtName
+      || cinema.address.includes(location.selection.districtName),
+  ),
+)
+const visibleCinemaIds = computed(() => new Set(visibleCinemas.value.map((cinema) => cinema.id)))
+const visibleScreenings = computed(() =>
+  screenings.value.filter((screening) => visibleCinemaIds.value.has(screening.cinemaId)),
+)
+const cinemaMap = computed(() => new Map(visibleCinemas.value.map((cinema) => [cinema.id, cinema])))
 const grouped = computed(() => {
   const map = new Map<number, Screening[]>()
-  for (const screening of screenings.value) {
+  for (const screening of visibleScreenings.value) {
     const list = map.get(screening.cinemaId) ?? []
     list.push(screening)
     map.set(screening.cinemaId, list)
@@ -73,7 +89,7 @@ async function loadMovie() {
   try {
     const [detail, cinemaList] = await Promise.all([
       api.movie(String(route.params.id)),
-      api.cinemas(),
+      api.cinemas(location.selection.cityCode),
     ])
     movie.value = detail
     cinemas.value = cinemaList
@@ -122,6 +138,29 @@ async function loadScreenings() {
   }
 }
 
+async function loadCinemas() {
+  scheduleLoading.value = true
+  try {
+    cinemas.value = await api.cinemas(location.selection.cityCode)
+    if (
+      selectedCinema.value !== 'all'
+      && !cinemas.value.some((cinema) => cinema.id === selectedCinema.value)
+    ) {
+      selectedCinema.value = 'all'
+    }
+  } catch (err) {
+    cinemas.value = []
+    error.value = apiError(err)
+  } finally {
+    scheduleLoading.value = false
+  }
+}
+
+function chooseLocation(selection: LocationSelection) {
+  location.setLocation(selection)
+  locationOpen.value = false
+}
+
 function choose(screening: Screening) {
   router.push(`/booking/${screening.id}`)
 }
@@ -132,6 +171,13 @@ onMounted(async () => {
 })
 
 watch(selectedDate, loadScreenings)
+watch(
+  () => [location.selection.cityCode, location.selection.districtName] as const,
+  async () => {
+    selectedCinema.value = 'all'
+    await loadCinemas()
+  },
+)
 watch(
   () => route.query.tab,
   (tab) => {
@@ -266,12 +312,22 @@ function chooseTab(tab: 'about' | 'reviews') {
         </div>
 
         <div class="schedule-filter mini-schedule-filter">
-          <span><MapPin :size="14" /> 上海</span>
+          <button
+            class="schedule-location"
+            aria-label="选择城市和区域"
+            :aria-expanded="locationOpen"
+            @click="locationOpen = true"
+          >
+            <MapPin :size="14" />
+            <span>{{ location.selection.cityName.replace(/市$/, '') }}</span>
+            <small>{{ location.districtLabel }}</small>
+            <ChevronRight :size="12" />
+          </button>
           <button :class="{ active: selectedCinema === 'all' }" @click="selectedCinema = 'all'">
-            全部影院
+            全城
           </button>
           <button
-            v-for="cinema in cinemas"
+            v-for="cinema in visibleCinemas"
             :key="cinema.id"
             :class="{ active: selectedCinema === cinema.id }"
             @click="selectedCinema = cinema.id"
@@ -283,10 +339,20 @@ function chooseTab(tab: 'about' | 'reviews') {
         <div v-if="scheduleLoading" class="schedule-loading">
           <div v-for="n in 3" :key="n" class="schedule-skeleton"></div>
         </div>
-        <div v-else-if="!screenings.length" class="empty-panel">
+        <div v-else-if="!cinemas.length" class="empty-panel">
+          <TicketCheck :size="31" />
+          <h3>{{ location.selection.cityName }}暂无影院</h3>
+          <p>试试切换城市，或回到首页选择其他地点。</p>
+        </div>
+        <div v-else-if="!visibleCinemas.length" class="empty-panel">
+          <TicketCheck :size="31" />
+          <h3>{{ location.selection.districtName }}暂无影院</h3>
+          <p>这个区域还没有可售影院，可以切换到全城或其他区域。</p>
+        </div>
+        <div v-else-if="!visibleScreenings.length" class="empty-panel">
           <TicketCheck :size="31" />
           <h3>这一天还没有可售场次</h3>
-          <p>这一天已没有可售场次，换一个日期或影院试试。</p>
+          <p>当前地点已没有可售场次，换一个日期或影院试试。</p>
         </div>
         <div v-else class="cinema-schedule-list mini-cinema-schedule-list">
           <article
@@ -328,6 +394,12 @@ function chooseTab(tab: 'about' | 'reviews') {
           :compose-ticket="composeTicket"
         />
       </section>
+      <LocationPicker
+        :open="locationOpen"
+        :selection="location.selection"
+        @close="locationOpen = false"
+        @select="chooseLocation"
+      />
     </template>
   </div>
 </template>
