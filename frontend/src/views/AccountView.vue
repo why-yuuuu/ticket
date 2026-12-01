@@ -7,6 +7,7 @@ import {
   CircleX,
   Clock3,
   CreditCard,
+  Heart,
   LoaderCircle,
   MapPin,
   QrCode,
@@ -30,12 +31,14 @@ const auth = useAuthStore()
 const ui = useUiStore()
 const route = useRoute()
 const initialTab = route.query.tab
-const tab = ref<'orders' | 'tickets' | 'coupons'>(
-  initialTab === 'tickets' || initialTab === 'coupons' ? initialTab : 'orders',
+const tab = ref<'orders' | 'tickets' | 'coupons' | 'favorites'>(
+  initialTab === 'tickets' || initialTab === 'coupons'
+    ? initialTab : 'orders',
 )
 const orders = ref<Order[]>([])
 const tickets = ref<Ticket[]>([])
 const coupons = ref<MyCoupon[]>([])
+const favorites = ref<Movie[]>([])
 const offers = ref<CouponOffer[]>([])
 const screenings = ref<Map<number, Screening>>(new Map())
 const movies = ref<Map<number, Movie>>(new Map())
@@ -66,16 +69,18 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [orderList, ticketList, couponList, offerList] = await Promise.all([
+    const [orderList, ticketList, couponList, offerList, favoriteList] = await Promise.all([
       api.orders(),
       api.tickets(),
       api.myCoupons(),
       api.couponOffers(),
+      api.favorites(),
     ])
     orders.value = orderList
     tickets.value = ticketList
     coupons.value = couponList
     offers.value = offerList
+    favorites.value = favoriteList
 
     const screeningIds = [
       ...new Set([
@@ -169,6 +174,16 @@ async function claim(offer: CouponOffer) {
   }
 }
 
+async function removeFavorite(movie: Movie) {
+  try {
+    await api.removeFavorite(movie.id)
+    favorites.value = favorites.value.filter((item) => item.id !== movie.id)
+    ui.toast('已取消收藏', 'success')
+  } catch (err) {
+    ui.toast(apiError(err), 'error')
+  }
+}
+
 const couponStatusText: Record<string, string> = {
   AVAILABLE: '待使用',
   LOCKED: '待支付订单占用',
@@ -228,6 +243,10 @@ onMounted(load)
         <button :class="{ active: tab === 'coupons' }" @click="tab = 'coupons'">
           优惠券
           <span>{{ coupons.length }}</span>
+        </button>
+        <button :class="{ active: tab === 'favorites' }" @click="tab = 'favorites'">
+          我的收藏
+          <span>{{ favorites.length }}</span>
         </button>
       </div>
 
@@ -368,6 +387,30 @@ onMounted(load)
               :src="movies.get(ticket.movieId)?.posterUrl"
               alt=""
             />
+          </article>
+        </div>
+      </div>
+
+      <div v-else-if="tab === 'favorites'">
+        <div v-if="!favorites.length" class="empty-panel">
+          <Heart :size="34" />
+          <h3>还没有收藏影片</h3>
+          <p>在影片详情页点一下收藏，想看的电影会留在这里。</p>
+          <RouterLink to="/" class="btn btn-primary btn-sm">去看看热映</RouterLink>
+        </div>
+        <div v-else class="favorite-grid">
+          <article v-for="movie in favorites" :key="movie.id" class="favorite-card">
+            <RouterLink :to="`/movies/${movie.id}`" class="favorite-poster">
+              <img v-if="movie.posterUrl" :src="movie.posterUrl" :alt="movie.title" />
+            </RouterLink>
+            <div class="favorite-info">
+              <RouterLink :to="`/movies/${movie.id}`"><h3>{{ movie.title }}</h3></RouterLink>
+              <p>{{ movie.genres?.join(' / ') || movie.genre || '正在热映' }}</p>
+              <span>{{ movie.rating || '暂无评分' }} · {{ movie.durationMinutes }} 分钟</span>
+            </div>
+            <button class="favorite-remove" aria-label="取消收藏" @click="removeFavorite(movie)">
+              <Heart :size="16" fill="currentColor" />
+            </button>
           </article>
         </div>
       </div>

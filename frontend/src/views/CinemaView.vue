@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ChevronRight, MapPin, Search, SlidersHorizontal, TicketCheck } from 'lucide-vue-next'
 import { api } from '../api'
 import { apiError } from '../api/http'
@@ -8,6 +8,7 @@ import type { Cinema, Movie, Screening } from '../api/types'
 import { localDate, money, time } from '../lib/format'
 
 const router = useRouter()
+const route = useRoute()
 const cinemas = ref<Cinema[]>([])
 const movies = ref<Movie[]>([])
 const screenings = ref<Screening[]>([])
@@ -19,6 +20,12 @@ const activeDate = ref(localDate(new Date()))
 const activeFilter = ref('')
 const allScreenings = ref<Screening[]>([])
 const loadingDay = ref(false)
+const sort = ref<'default' | 'price' | 'name'>('default')
+const sortOpen = ref(false)
+const district = ref(
+  typeof route.query.district === 'string' ? route.query.district : '全城',
+)
+const districts = ['全城', '静安区', '徐汇区', '浦东新区', '杨浦区', '长宁区', '闵行区']
 
 const today = new Date()
 const dates = Array.from({ length: 4 }, (_, index) => {
@@ -33,7 +40,7 @@ const dates = Array.from({ length: 4 }, (_, index) => {
 
 const filtered = computed(() => {
   const keyword = query.value.trim()
-  return cinemas.value.filter((cinema) => {
+  const result = cinemas.value.filter((cinema) => {
     const matchesKeyword =
       !keyword || cinema.name.includes(keyword) || cinema.address.includes(keyword)
     const items = allScreenings.value.filter((item) => item.cinemaId === cinema.id)
@@ -42,11 +49,22 @@ const filtered = computed(() => {
       || (activeFilter.value === 'showing' && items.length > 0)
       || (activeFilter.value === 'imax' && items.some((item) => item.format === 'IMAX'))
       || (activeFilter.value === 'evening' && items.some((item) => item.startsAt.slice(11, 13) >= '18'))
-    return matchesKeyword && matchesFilter
+    const matchesDistrict =
+      district.value === '全城' || cinema.address.includes(district.value)
+    return matchesKeyword && matchesFilter && matchesDistrict
   })
+  if (sort.value === 'price') {
+    result.sort((a, b) => (priceOf(a.id) ?? Infinity) - (priceOf(b.id) ?? Infinity))
+  } else if (sort.value === 'name') {
+    result.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+  }
+  return result
 })
 const selected = computed(() =>
-  filtered.value.find((cinema) => cinema.id === activeCinema.value) ?? filtered.value[0] ?? null,
+  filtered.value.find((cinema) => cinema.id === activeCinema.value)
+    ?? filtered.value.find((cinema) => String(cinema.id) === route.query.cinemaId)
+    ?? filtered.value[0]
+    ?? null,
 )
 const selectedScreenings = computed(() =>
   [...screenings.value]
@@ -68,7 +86,10 @@ async function load() {
     const [cinemaList, movieList] = await Promise.all([api.cinemas(), api.movies()])
     cinemas.value = cinemaList
     movies.value = movieList
-    activeCinema.value = cinemaList[0]?.id ?? null
+    const requestedCinema = Number(route.query.cinemaId)
+    activeCinema.value = cinemaList.find((cinema) => cinema.id === requestedCinema)?.id
+      ?? cinemaList[0]?.id
+      ?? null
     allScreenings.value = await api.screenings({ date: activeDate.value }).catch(() => [])
     await loadScreenings()
   } catch (err) {
@@ -99,6 +120,19 @@ async function loadScreenings() {
 async function chooseCinema(cinema: Cinema) {
   activeCinema.value = cinema.id
   screenings.value = allScreenings.value.filter((item) => item.cinemaId === cinema.id)
+  await router.replace({ query: { ...route.query, cinemaId: cinema.id } })
+  await nextTick()
+  document.querySelector('.cinema-showtimes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function chooseDistrict(event: Event) {
+  district.value = (event.target as HTMLSelectElement).value
+  router.replace({ query: { ...route.query, district: district.value === '全城' ? undefined : district.value } })
+}
+
+function chooseSort(value: 'default' | 'price' | 'name') {
+  sort.value = value
+  sortOpen.value = false
 }
 
 function chooseFilter(keyword: string) {
@@ -120,14 +154,34 @@ onMounted(load)
 <template>
   <div class="cinema-page">
     <div class="cinema-toolbar">
-      <button class="mini-city"><MapPin :size="14" /> 上海 <ChevronRight :size="13" /></button>
+      <label class="mini-city">
+        <MapPin :size="14" />
+        <select :value="district" aria-label="选择影院区域" @change="chooseDistrict">
+          <option v-for="item in districts" :key="item">{{ item }}</option>
+        </select>
+        <ChevronRight :size="13" />
+      </label>
       <div class="cinema-filter-links">
         <button :class="{ active: !activeFilter }" @click="chooseFilter('')">全部</button>
         <button :class="{ active: activeFilter === 'showing' }" @click="chooseFilter('showing')">今日有场</button>
         <button :class="{ active: activeFilter === 'imax' }" @click="chooseFilter('imax')">IMAX</button>
         <button :class="{ active: activeFilter === 'evening' }" @click="chooseFilter('evening')">晚间场</button>
       </div>
-      <span class="cinema-sort"><SlidersHorizontal :size="14" /> 默认排序</span>
+      <div class="cinema-sort-wrap">
+        <button class="cinema-sort" :aria-expanded="sortOpen" @click="sortOpen = !sortOpen">
+          <SlidersHorizontal :size="14" />
+          {{ sort === 'default' ? '默认排序' : sort === 'price' ? '价格最低' : '影院名称' }}
+        </button>
+        <div v-if="sortOpen" class="cinema-sort-menu">
+          <button v-for="item in [
+            { value: 'default' as const, label: '默认排序' },
+            { value: 'price' as const, label: '价格从低到高' },
+            { value: 'name' as const, label: '影院名称' },
+          ]" :key="item.value" :class="{ active: sort === item.value }" @click="chooseSort(item.value)">
+            {{ item.label }}
+          </button>
+        </div>
+      </div>
     </div>
 
     <label class="cinema-search mini-search">
@@ -142,12 +196,16 @@ onMounted(load)
         <span>没有找到匹配的影院</span>
       </div>
       <div v-else class="cinema-picker">
-        <button
+        <div
           v-for="cinema in filtered"
           :key="cinema.id"
           class="cinema-pick-card"
           :class="{ active: selected?.id === cinema.id }"
+          role="button"
+          tabindex="0"
           @click="chooseCinema(cinema)"
+          @keydown.enter="chooseCinema(cinema)"
+          @keydown.space.prevent="chooseCinema(cinema)"
         >
           <div>
             <strong>{{ cinema.name.replace('幕间影城 · ', '') }}</strong>
@@ -166,7 +224,7 @@ onMounted(load)
             </span>
             <span class="cinema-card-action">选场次 <ChevronRight :size="13" /></span>
           </div>
-        </button>
+        </div>
       </div>
 
       <section v-if="selected && filtered.includes(selected)" class="cinema-showtimes">

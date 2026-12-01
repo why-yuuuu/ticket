@@ -5,17 +5,21 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowLeft,
   ChevronRight,
+  Heart,
   MapPin,
-  Star,
   TicketCheck,
 } from 'lucide-vue-next'
 import { api } from '../api'
 import { apiError } from '../api/http'
 import type { Cinema, Movie, Screening } from '../api/types'
 import { dateLabel, localDate, minutes, time } from '../lib/format'
+import { useAuthStore } from '../stores/auth'
+import { useUiStore } from '../stores/ui'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
+const ui = useUiStore()
 const movie = ref<Movie | null>(null)
 const cinemas = ref<Cinema[]>([])
 const screenings = ref<Screening[]>([])
@@ -24,6 +28,8 @@ const selectedDate = ref<string>('')
 const loading = ref(true)
 const scheduleLoading = ref(false)
 const error = ref('')
+const favorite = ref(false)
+const favoriteLoading = ref(false)
 const dates = ref<{ value: string; label: string; weekday: string }[]>([])
 
 const today = new Date()
@@ -64,10 +70,32 @@ async function loadMovie() {
     ])
     movie.value = detail
     cinemas.value = cinemaList
+    if (auth.isLoggedIn) {
+      favorite.value = (await api.favoriteState(detail.id).catch(() => ({ favorite: false }))).favorite
+    }
   } catch (err) {
     error.value = apiError(err)
   } finally {
     loading.value = false
+  }
+}
+
+async function toggleFavorite() {
+  if (!auth.isLoggedIn) {
+    ui.openLogin()
+    return
+  }
+  if (!movie.value || favoriteLoading.value) return
+  favoriteLoading.value = true
+  try {
+    favorite.value = favorite.value
+      ? (await api.removeFavorite(movie.value.id)).favorite
+      : (await api.addFavorite(movie.value.id)).favorite
+    ui.toast(favorite.value ? '已加入我的收藏' : '已取消收藏', 'success')
+  } catch (err) {
+    ui.toast(apiError(err), 'error')
+  } finally {
+    favoriteLoading.value = false
   }
 }
 
@@ -117,9 +145,15 @@ watch(selectedDate, loadScreenings)
           <header class="mini-detail-nav">
             <button aria-label="返回" @click="router.back()"><ArrowLeft :size="19" /></button>
             <strong>{{ movie.title }}</strong>
-            <RouterLink :to="`/reviews?movieId=${movie.id}`" aria-label="查看影评">
-              <Star :size="18" />
-            </RouterLink>
+            <button
+              class="mini-detail-favorite"
+              :class="{ active: favorite }"
+              :disabled="favoriteLoading"
+              :aria-label="favorite ? '取消收藏' : '收藏影片'"
+              @click="toggleFavorite"
+            >
+              <Heart :size="18" :fill="favorite ? 'currentColor' : 'none'" />
+            </button>
           </header>
           <div class="mini-detail-card">
             <div class="mini-detail-poster">

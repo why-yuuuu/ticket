@@ -40,6 +40,8 @@ erDiagram
     USER ||--o{ COUPON_CLAIM : owns
     COUPON_CLAIM ||--o{ TICKET_ORDER : discounts
     TICKET ||--o| MOVIE_REVIEW : reviewed_by
+    USER ||--o{ MOVIE_FAVORITE : collects
+    MOVIE ||--o{ MOVIE_FAVORITE : favorited_as
 ```
 
 ## 3. 表设计
@@ -68,6 +70,14 @@ erDiagram
 - `duration_minutes`、`release_date`、`rating`
 - `genre`、`director`、`cast_members`
 - `status`：UPCOMING / SHOWING / OFFLINE
+
+`movie_favorite`
+
+- `id`、`user_id`、`movie_id`、`created_at`
+- 唯一约束：`(user_id, movie_id)`，重复收藏请求保持幂等
+- 索引：`(user_id, created_at)`，按最近收藏读取个人列表
+
+影片海报与背景图支持运营本地上传。`media/movies/` 是运行时目录，数据库只保存 `/media/movies/<random>.<ext>` 站内地址；上传服务校验真实可解码图片、MIME 与大小，不把用户提供的文件名直接用于落盘。
 
 `cinema`
 
@@ -264,5 +274,5 @@ erDiagram
 - 退款和真实第三方支付。
 - 推荐日志写入。表已预留，当前规则接口尚未落日志。
 - 优惠券叠加、转赠、退款返券与过期清理任务。
-- 点评回复、点赞、举报和图片上传。
+- 点评回复、点赞、举报和点评正文配图上传；影片海报与背景图上传已实现。
 

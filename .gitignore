@@ -34,6 +34,7 @@ test-results/
 Thumbs.db
 
 # Runtime data
+media/
 mysql-data/
 redis-data/
 .local-mysql/

@@ -20,6 +20,10 @@ spring:
   jackson:
     time-zone: UTC
     default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-file-size: 8MB
+      max-request-size: 9MB
 
 server:
   port: ${SERVER_PORT:8080}
@@ -49,4 +53,6 @@ app:
     callback-secret: ${PAYMENT_CALLBACK_SECRET:}
   demo-login:
     enabled: ${DEMO_LOGIN_ENABLED:false}
+  media:
+    root: ${MEDIA_ROOT:${user.dir}/../media}
 

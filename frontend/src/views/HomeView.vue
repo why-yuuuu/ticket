@@ -13,12 +13,23 @@ import { api } from '../api'
 import { apiError } from '../api/http'
 import type { Cinema, CouponOffer, Movie } from '../api/types'
 import { minutes } from '../lib/format'
+import { useUiStore } from '../stores/ui'
 
 const movies = ref<Movie[]>([])
 const cinemas = ref<Cinema[]>([])
 const offers = ref<CouponOffer[]>([])
 const loading = ref(true)
 const error = ref('')
+const ui = useUiStore()
+const city = ref('上海')
+const district = ref('全城')
+const districts = ['全城', '静安区', '徐汇区', '浦东新区', '杨浦区', '长宁区', '闵行区']
+
+const visibleCinemas = computed(() =>
+  cinemas.value.filter((cinema) =>
+    district.value === '全城' || cinema.address.includes(district.value),
+  ),
+)
 
 const averageRating = computed(() => {
   if (!movies.value.length) return '--'
@@ -42,6 +53,10 @@ onMounted(async () => {
   }
   offers.value = await api.couponOffers().catch(() => [])
 })
+
+function changeDistrict(event: Event) {
+  district.value = (event.target as HTMLSelectElement).value
+}
 </script>
 
 <template>
@@ -49,10 +64,13 @@ onMounted(async () => {
     <section class="home-top">
       <div class="home-location">
         <MapPin :size="16" />
-        <strong>上海</strong>
+        <select v-model="city" aria-label="选择城市"><option>上海</option></select>
+        <select :value="district" aria-label="选择区域" @change="changeDistrict">
+          <option v-for="item in districts" :key="item">{{ item }}</option>
+        </select>
         <ChevronRight :size="14" />
       </div>
-      <RouterLink to="/cinemas" class="home-search">
+      <RouterLink :to="{ path: '/cinemas', query: { district: district === '全城' ? undefined : district } }" class="home-search">
         <Search :size="17" />
         <span>搜索影片、影院</span>
       </RouterLink>
@@ -73,7 +91,7 @@ onMounted(async () => {
       <div class="home-banner-copy">
         <span>本周观影提案</span>
         <h1>挑一部好电影，<br />把今晚留给银幕。</h1>
-        <RouterLink to="/cinemas">立即选座 <ChevronRight :size="15" /></RouterLink>
+        <RouterLink :to="{ path: '/cinemas', query: { district: district === '全城' ? undefined : district } }">立即选座 <ChevronRight :size="15" /></RouterLink>
       </div>
       <div class="home-banner-stats">
         <div><strong>{{ movies.length }}</strong><span>部热映</span></div>
@@ -142,7 +160,7 @@ onMounted(async () => {
           </div>
           <strong>{{ movie.title }}</strong>
           <span class="mini-movie-meta">{{ minutes(movie.durationMinutes) }} · {{ movie.genres?.[0] || '正在热映' }}</span>
-          <span class="mini-buy">购票</span>
+          <span class="mini-buy" @click.prevent="ui.toast('先选择影院和场次，再进入选座', 'neutral')">选场次</span>
         </RouterLink>
       </div>
     </section>
@@ -157,9 +175,9 @@ onMounted(async () => {
       </div>
       <div class="mini-cinema-list">
         <RouterLink
-          v-for="cinema in cinemas.slice(0, 4)"
+          v-for="cinema in visibleCinemas.slice(0, 4)"
           :key="cinema.id"
-          :to="`/cinemas`"
+          :to="{ path: '/cinemas', query: { cinemaId: cinema.id } }"
           class="mini-cinema-row"
         >
           <span class="mini-cinema-pin"><MapPin :size="17" /></span>
@@ -169,6 +187,9 @@ onMounted(async () => {
           </div>
           <span class="mini-cinema-action">选场次 <ChevronRight :size="14" /></span>
         </RouterLink>
+        <div v-if="!visibleCinemas.length" class="mini-empty">
+          <span>这个区域暂无影院，试试全城或其他区域。</span>
+        </div>
       </div>
     </section>
   </div>

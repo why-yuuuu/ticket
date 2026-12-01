@@ -64,6 +64,10 @@
 | --- | --- | --- | --- |
 | GET | `/movies?status=SHOWING` | 匿名 | 热映/即将上映/已下映 |
 | GET | `/movies/{id}` | 匿名 | 影片详情 |
+| GET | `/movies/{id}/favorite` | 登录 | 当前用户是否已收藏 |
+| POST | `/movies/{id}/favorite` | 登录 | 收藏影片，重复调用幂等 |
+| DELETE | `/movies/{id}/favorite` | 登录 | 取消收藏 |
+| GET | `/me/favorites` | 登录 | 我的收藏影片 |
 | POST | `/admin/movies` | CINEMA_ADMIN | 新增影片资料 |
 | PUT | `/admin/movies/{id}` | CINEMA_ADMIN | 编辑影片资料 |
 | POST | `/admin/movies/{id}/status` | CINEMA_ADMIN | 上架、下架或设为即将上映 |
@@ -72,10 +76,21 @@
 | GET | `/screenings?movieId=&cinemaId=&date=` | 匿名 | 场次查询 |
 | GET | `/screenings/{id}` | 匿名 | 场次详情 |
 | GET | `/screenings/{id}/seats` | 匿名 | 座位图快照 |
+| POST | `/admin/media/movies` | CINEMA_ADMIN | 上传影片海报或背景图（multipart `file`） |
 
 `date` 使用 `YYYY-MM-DD`。当天只返回尚未开场的 `ON_SALE` 场次。
 
 影片目录由影院共享，但三个 `/admin/movies/**` 写接口还要求运营账号至少绑定一家影院；只有 `CINEMA_ADMIN` 角色却没有 `cinema_admin` 映射时返回 `403 CINEMA_SCOPE_DENIED`。下架影片不影响历史场次，但不能创建或编辑成新排片。
+
+图片上传接受 JPG、PNG、WebP，单文件最大 8 MB。服务端实际解码图片并校验文件类型，成功返回：
+
+```json
+{
+  "url": "/media/movies/4e2f....jpg"
+}
+```
+
+前端把返回地址写入影片的 `posterUrl` 或 `backdropUrl` 后再保存影片资料。上传文件存放在被忽略的 `media/movies/`，不进入公开仓库。
 
 ## 4. 锁座
 
@@ -337,7 +352,7 @@ AVAILABLE -> LOCKED -> USED
 - 座位模板中的禁用座位编辑。
 - 退款、真实支付、消息队列和短信通知。
 - 优惠券转赠、叠加、退款返券。
-- 点评点赞、回复、举报与图片上传。
+- 点评正文配图上传；当前只支持运营维护影片海报与背景图。
 
 这些能力在路线图中单独列出，不应在简历或答辩中描述为已完成。
 

@@ -83,6 +83,23 @@ export const api = {
   async updateMovieStatus(id: number, status: string) {
     return (await http.post<Movie>(`/admin/movies/${id}/status`, { status })).data
   },
+  async uploadMovieImage(file: File) {
+    const form = new FormData()
+    form.append('file', file)
+    return (await http.post<{ url: string }>('/admin/media/movies', form)).data
+  },
+  async favorites() {
+    return (await http.get<Movie[]>('/me/favorites')).data
+  },
+  async favoriteState(movieId: number | string) {
+    return (await http.get<{ favorite: boolean }>(`/movies/${movieId}/favorite`)).data
+  },
+  async addFavorite(movieId: number | string) {
+    return (await http.post<{ favorite: boolean }>(`/movies/${movieId}/favorite`)).data
+  },
+  async removeFavorite(movieId: number | string) {
+    return (await http.delete<{ favorite: boolean }>(`/movies/${movieId}/favorite`)).data
+  },
   async cinemas() {
     return (await http.get<Cinema[]>('/cinemas', { params: { cityCode: '310000' } })).data
   },

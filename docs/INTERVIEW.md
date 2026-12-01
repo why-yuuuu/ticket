@@ -92,6 +92,8 @@ WHERE id = ? AND status = 'ISSUED'
 - `AdminService.createScreening`：排片时间冲突、座位快照与影院授权。
 - Flyway 迁移：表约束、索引、8 家影院与场次座位快照。
 - 前端：完整购票流程、票夹、运营看板与移动端布局。
+- `MediaStorageService`：上传文件类型、真实解码、大小限制与随机文件名。
+- `MovieFavoriteService`：收藏幂等和用户私有数据边界。
 
 ## 5. 不要过度表述
 

@@ -39,6 +39,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/movies/**", "/api/v1/cinemas/**",
                                 "/api/v1/screenings/**", "/api/v1/reviews", "/api/v1/reviews/**",
                                 "/api/v1/coupons/offers").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/media/movies/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/recommendations").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(entryPoint))

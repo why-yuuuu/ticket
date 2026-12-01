@@ -14,6 +14,7 @@ import {
   MessageSquareText,
   Pencil,
   KeyRound,
+  ImagePlus,
   LoaderCircle,
   MapPin,
   Eye,
@@ -74,6 +75,10 @@ const checkinSuccess = ref('')
 const schedulerOpen = ref(false)
 const couponOpen = ref(false)
 const movieOpen = ref(false)
+const posterUploading = ref(false)
+const backdropUploading = ref(false)
+const posterInput = ref<HTMLInputElement | null>(null)
+const backdropInput = ref<HTMLInputElement | null>(null)
 const hallOpen = ref(false)
 const editingScreening = ref<AdminScreening | null>(null)
 
@@ -350,6 +355,30 @@ async function saveMovie() {
     await refresh()
   } catch (err) {
     ui.toast(apiError(err), 'error')
+  }
+}
+
+function chooseImage(kind: 'poster' | 'backdrop') {
+  const input = kind === 'poster' ? posterInput.value : backdropInput.value
+  input?.click()
+}
+
+async function uploadImage(event: Event, kind: 'poster' | 'backdrop') {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  const uploading = kind === 'poster' ? posterUploading : backdropUploading
+  uploading.value = true
+  try {
+    const result = await api.uploadMovieImage(file)
+    if (kind === 'poster') movieForm.posterUrl = result.url
+    else movieForm.backdropUrl = result.url
+    ui.toast('图片已上传，保存影片后生效', 'success')
+  } catch (err) {
+    ui.toast(apiError(err), 'error')
+  } finally {
+    uploading.value = false
+    input.value = ''
   }
 }
 
@@ -966,8 +995,42 @@ watch([selectedCinema, selectedDate, orderStatus], refresh)
           <label class="ops-field"><span>导演</span><input v-model="movieForm.director" placeholder="例如：丹尼斯·维伦纽瓦" /></label>
           <label class="ops-field"><span>主演</span><input v-model="movieForm.cast" placeholder="多人用顿号分隔" /></label>
           <label class="ops-field"><span>类型标签</span><input v-model="movieForm.genre" placeholder="科幻、冒险" /></label>
-          <label class="ops-field"><span>海报地址</span><input v-model="movieForm.posterUrl" placeholder="可填写 /assets/posters/..." /></label>
-          <label class="ops-field wide"><span>背景图地址</span><input v-model="movieForm.backdropUrl" placeholder="可选" /></label>
+          <div class="ops-field wide movie-media-editor">
+            <span>海报图片</span>
+            <div class="movie-media-row">
+              <div class="movie-media-preview poster">
+                <img v-if="movieForm.posterUrl" :src="movieForm.posterUrl" alt="海报预览" />
+                <ImagePlus v-else :size="23" />
+              </div>
+              <div class="movie-media-actions">
+                <button type="button" class="ops-button ghost" :disabled="posterUploading" @click="chooseImage('poster')">
+                  <LoaderCircle v-if="posterUploading" class="spin" :size="15" />
+                  <ImagePlus v-else :size="15" />
+                  {{ posterUploading ? '上传中' : '从本地选择海报' }}
+                </button>
+                <small>JPG、PNG 或 WebP，最大 8 MB</small>
+                <input ref="posterInput" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="uploadImage($event, 'poster')" />
+              </div>
+            </div>
+          </div>
+          <div class="ops-field wide movie-media-editor">
+            <span>背景图</span>
+            <div class="movie-media-row backdrop">
+              <div class="movie-media-preview backdrop">
+                <img v-if="movieForm.backdropUrl" :src="movieForm.backdropUrl" alt="背景图预览" />
+                <ImagePlus v-else :size="23" />
+              </div>
+              <div class="movie-media-actions">
+                <button type="button" class="ops-button ghost" :disabled="backdropUploading" @click="chooseImage('backdrop')">
+                  <LoaderCircle v-if="backdropUploading" class="spin" :size="15" />
+                  <ImagePlus v-else :size="15" />
+                  {{ backdropUploading ? '上传中' : '从本地选择背景图' }}
+                </button>
+                <small>详情页顶部会使用这张图</small>
+                <input ref="backdropInput" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="uploadImage($event, 'backdrop')" />
+              </div>
+            </div>
+          </div>
           <label class="ops-field wide"><span>简介</span><textarea v-model="movieForm.synopsis" required maxlength="2000" rows="4"></textarea></label>
         </div>
         <p class="ops-modal-note">下架影片只影响新排片入口，不删除历史场次和已售订单。影片资料保存后，用户端详情与海报标签会同步更新。</p>

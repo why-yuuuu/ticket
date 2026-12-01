@@ -73,6 +73,7 @@ git status --short
 10. 阅读 `AdminService.createScreening`，按“影院范围 -> 影厅归属 -> 时间冲突 -> 座位快照”理解排片新增。
 11. 阅读 `CatalogService.assertOperatorHasCinema`，理解共享影片目录为什么仍要求运营账号绑定至少一家影院。
 12. 每完成一个阶段，补对应测试，再更新 README 与文档。
+13. 阅读 `MediaStorageService`，理解为什么上传要同时检查 MIME、真实解码结果和大小，而不是只信浏览器扩展名。
 
 ## 5. 接口复现脚本
 
