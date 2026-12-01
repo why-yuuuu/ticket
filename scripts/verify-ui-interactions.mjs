@@ -252,6 +252,60 @@ result('uploadControls', {
   overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
 })
 await page.screenshot({ path: 'artifacts/current-ops-upload.png', fullPage: true })
+const mobileModalMetrics = []
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 559, height: 788 },
+]) {
+  await page.setViewportSize(viewport)
+  const modal = page.locator('.ops-modal-wide')
+  await modal.waitFor()
+  const saveButton = modal.getByRole('button', { name: '保存影片' })
+  await saveButton.scrollIntoViewIfNeeded()
+  mobileModalMetrics.push(await page.evaluate(() => {
+    const modalElement = document.querySelector('.ops-modal-wide')
+    const actionsElement = document.querySelector('.ops-modal-actions')
+    const saveElement = Array.from(document.querySelectorAll('.ops-modal-wide button'))
+      .find((button) => button.textContent?.trim() === '保存影片')
+    const modalRect = modalElement?.getBoundingClientRect()
+    const saveRect = saveElement?.getBoundingClientRect()
+    return {
+      viewport: `${innerWidth}x${innerHeight}`,
+      modalHeight: Math.round(modalRect?.height ?? 0),
+      modalScrollable: (modalElement?.scrollHeight ?? 0) > (modalElement?.clientHeight ?? 0),
+      saveVisible: Boolean(saveRect && saveRect.top >= 0 && saveRect.bottom <= innerHeight),
+      actionsVisible: Boolean(actionsElement && actionsElement.getBoundingClientRect().bottom <= innerHeight),
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    }
+  }))
+}
+result('opsModalMobile', mobileModalMetrics)
+await page.screenshot({ path: 'artifacts/current-ops-movie-modal-mobile.png', fullPage: true })
+await page.locator('.ops-modal-wide button[type="button"]').first().click()
+
+await page.setViewportSize({ width: 390, height: 844 })
+await page.locator('.ops-account').click()
+await page.locator('.ops-account-popover').waitFor()
+result('opsAccountMenu', {
+  items: await page.locator('.ops-account-popover > button').allTextContents(),
+  expanded: await page.locator('.ops-account').getAttribute('aria-expanded'),
+  topmost: await page.evaluate(() => {
+    const head = document.querySelector('.account-popover-head')
+    const rect = head?.getBoundingClientRect()
+    if (!rect) return false
+    const topElement = document.elementFromPoint(rect.left + rect.width / 2, rect.top + 4)
+    return Boolean(topElement && head?.contains(topElement))
+  }),
+  overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+})
+await page.screenshot({ path: 'artifacts/current-ops-account-menu.png', fullPage: true })
+await page.getByRole('button', { name: /账号信息/ }).click()
+await page.getByRole('dialog', { name: '账号信息' }).waitFor()
+result('opsAccountInfo', {
+  role: await page.locator('.account-info-modal dd').last().innerText(),
+  overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+})
+await page.getByRole('button', { name: '完成' }).click()
 
 await page.goto('http://localhost:5173/ops?tab=screenings', { waitUntil: 'domcontentloaded' })
 await page.locator('.screening-manage-row').first().waitFor()

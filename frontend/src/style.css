@@ -8172,6 +8172,37 @@ main {
 
 .ops-account {
   color: #777f8e;
+  padding: 4px 7px;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.ops-account-wrap {
+  position: relative;
+}
+
+.ops-account:hover,
+.ops-account[aria-expanded="true"] {
+  color: #4a5260;
+  background: #f5f6f8;
+}
+
+.ops-account-name {
+  overflow: hidden;
+  max-width: min(160px, 34vw);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ops-account .ops-avatar {
+  margin-left: 0;
+}
+
+.ops-account-popover {
+  width: min(236px, calc(100vw - 28px));
 }
 
 .ops-avatar {
@@ -9003,6 +9034,10 @@ main {
 
 .ops-modal {
   width: min(540px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   padding: 21px;
   background: #fff;
   border-radius: 8px;
@@ -9397,7 +9432,7 @@ main {
   .ops-topbar {
     position: relative;
     top: auto;
-    z-index: 20;
+    z-index: 27;
     height: 44px;
     padding-inline: 14px;
   }

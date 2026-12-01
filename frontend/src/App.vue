@@ -147,10 +147,38 @@ function logout() {
           <ChevronDown :size="14" />
           <strong>{{ activeOpsTab === 'overview' ? '经营概览' : opsTabs.find((tab) => tab.key === activeOpsTab)?.label }}</strong>
         </div>
-        <div class="ops-account">
-          <MapPin :size="15" />
-          <span>{{ auth.user?.nickname || '未登录' }}</span>
-          <span class="ops-avatar">{{ auth.user?.nickname?.slice(0, 1) || '运' }}</span>
+        <div ref="accountMenu" class="ops-account-wrap">
+          <button
+            class="ops-account"
+            aria-label="打开运营账号菜单"
+            :aria-expanded="accountMenuOpen"
+            @click.stop="toggleAccountMenu"
+          >
+            <MapPin :size="15" />
+            <span class="ops-account-name">{{ auth.user?.nickname || '未登录' }}</span>
+            <span class="ops-avatar">{{ auth.user?.nickname?.slice(0, 1) || '运' }}</span>
+            <ChevronDown :size="12" />
+          </button>
+          <div v-if="accountMenuOpen" class="account-popover ops-account-popover">
+            <div class="account-popover-head">
+              <span>{{ auth.user?.nickname }}</span>
+              <small>{{ auth.user?.phone }}</small>
+            </div>
+            <button @click="goTo('/ops')">
+              <LayoutDashboard :size="15" />
+              经营概览
+              <ChevronRight :size="13" />
+            </button>
+            <button @click="accountMenuOpen = false; accountModalOpen = true">
+              <UserCog :size="15" />
+              账号信息
+              <ChevronRight :size="13" />
+            </button>
+            <button class="danger" @click="logout">
+              <LogOut :size="15" />
+              退出登录
+            </button>
+          </div>
         </div>
       </header>
       <nav class="ops-mobile-context" aria-label="运营端功能区">
@@ -243,25 +271,26 @@ function logout() {
     </main>
 
     <BottomNav v-if="!route.path.startsWith('/booking/') && !route.path.startsWith('/pay/')" />
-    <div v-if="accountModalOpen" class="modal-backdrop" @click.self="accountModalOpen = false">
-      <section class="account-info-modal" role="dialog" aria-modal="true" aria-labelledby="account-info-title">
-        <button class="modal-close icon-btn" aria-label="关闭" @click="accountModalOpen = false">
-          <ChevronLeft :size="18" />
-        </button>
-        <span class="section-kicker">ACCOUNT</span>
-        <h2 id="account-info-title">账号信息</h2>
-        <dl>
-          <dt>昵称</dt>
-          <dd>{{ auth.user?.nickname }}</dd>
-          <dt>手机号</dt>
-          <dd>{{ auth.user?.phone }}</dd>
-          <dt>账号角色</dt>
-          <dd>{{ auth.user?.roles.includes('CINEMA_ADMIN') ? '影院运营' : '观众' }}</dd>
-        </dl>
-        <button class="btn btn-primary btn-block" @click="accountModalOpen = false">完成</button>
-      </section>
-    </div>
     <LoginModal />
     <ToastStack />
+  </div>
+
+  <div v-if="accountModalOpen" class="modal-backdrop" @click.self="accountModalOpen = false">
+    <section class="account-info-modal" role="dialog" aria-modal="true" aria-labelledby="account-info-title">
+      <button class="modal-close icon-btn" aria-label="关闭" @click="accountModalOpen = false">
+        <ChevronLeft :size="18" />
+      </button>
+      <span class="section-kicker">ACCOUNT</span>
+      <h2 id="account-info-title">账号信息</h2>
+      <dl>
+        <dt>昵称</dt>
+        <dd>{{ auth.user?.nickname }}</dd>
+        <dt>手机号</dt>
+        <dd>{{ auth.user?.phone }}</dd>
+        <dt>账号角色</dt>
+        <dd>{{ auth.user?.roles.includes('CINEMA_ADMIN') ? '影院运营' : '观众' }}</dd>
+      </dl>
+      <button class="btn btn-primary btn-block" @click="accountModalOpen = false">完成</button>
+    </section>
   </div>
 </template>
