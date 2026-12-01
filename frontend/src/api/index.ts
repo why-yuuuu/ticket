@@ -5,6 +5,7 @@ import type {
   AdminHall,
   AdminReview,
   AdminScreening,
+  AdminScreeningSeats,
   AdminStatistics,
   AuthCapabilities,
   AuthResult,
@@ -23,6 +24,7 @@ import type {
   ReviewPage,
   ReviewTicket,
   RecommendationResult,
+  RegisterCinema,
   Screening,
   SeatMap,
   Ticket,
@@ -59,8 +61,25 @@ export const api = {
   async authCapabilities() {
     return (await http.get<AuthCapabilities>('/auth/capabilities')).data
   },
-  async register(phone: string, password: string, nickname: string) {
-    return (await http.post<AuthResult>('/auth/register', { phone, password, nickname })).data
+  async register(
+    phone: string,
+    password: string,
+    nickname: string,
+    accountType: 'USER' | 'CINEMA_ADMIN' = 'USER',
+    cinemaId?: number,
+  ) {
+    return (
+      await http.post<AuthResult>('/auth/register', {
+        phone,
+        password,
+        nickname,
+        accountType,
+        cinemaId,
+      })
+    ).data
+  },
+  async registerCinemas() {
+    return (await http.get<RegisterCinema[]>('/auth/register-cinemas')).data
   },
   async me() {
     return (await http.get<User>('/me')).data
@@ -129,12 +148,14 @@ export const api = {
     contactName: string
     contactPhone: string
     idempotencyKey: string
-    couponClaimId?: number
   }) {
     return (await http.post<Order>('/orders', payload)).data
   },
   async orders() {
     return (await http.get<Order[]>('/me/orders')).data
+  },
+  async order(orderNo: string) {
+    return (await http.get<Order>(`/orders/${orderNo}`)).data
   },
   async pay(orderNo: string) {
     return (await http.post<Payment>(`/orders/${orderNo}/pay`)).data
@@ -142,12 +163,20 @@ export const api = {
   async cancelOrder(orderNo: string) {
     await http.post(`/orders/${orderNo}/cancel`)
   },
+  async updateOrderCoupon(orderNo: string, couponClaimId: number | null) {
+    return (
+      await http.post<Order>(`/orders/${orderNo}/coupon`, { couponClaimId })
+    ).data
+  },
+  async refundOrder(orderNo: string) {
+    return (await http.post<Order>(`/orders/${orderNo}/refund`)).data
+  },
   async tickets() {
     return (await http.get<Ticket[]>('/me/tickets')).data
   },
-  async couponOffers(cinemaId?: number) {
+  async couponOffers(cinemaId?: number, cityCode?: string) {
     return (
-      await http.get<CouponOffer[]>('/coupons/offers', { params: { cinemaId } })
+      await http.get<CouponOffer[]>('/coupons/offers', { params: { cinemaId, cityCode } })
     ).data
   },
   async claimCoupon(templateId: number) {
@@ -155,11 +184,6 @@ export const api = {
   },
   async myCoupons() {
     return (await http.get<MyCoupon[]>('/me/coupons')).data
-  },
-  async availableCoupons(cinemaId: number) {
-    return (
-      await http.get<MyCoupon[]>('/coupons/available', { params: { cinemaId } })
-    ).data
   },
   async reviews(params: { movieId?: number; cinemaId?: number; page?: number; size?: number } = {}) {
     return (await http.get<ReviewPage>('/reviews', { params })).data
@@ -202,6 +226,13 @@ export const api = {
   async adminScreenings(cinemaId: number, date?: string) {
     return (
       await http.get<AdminScreening[]>(`/admin/cinemas/${cinemaId}/screenings`, { params: { date } })
+    ).data
+  },
+  async adminScreeningSeats(cinemaId: number, screeningId: number) {
+    return (
+      await http.get<AdminScreeningSeats>(
+        `/admin/cinemas/${cinemaId}/screenings/${screeningId}/seats`,
+      )
     ).data
   },
   async createScreening(cinemaId: number, payload: {

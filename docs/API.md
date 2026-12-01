@@ -25,6 +25,7 @@
 | POST | `/auth/login` | 匿名 | 登录并返回 JWT |
 | POST | `/auth/demo-login` | 匿名，默认关闭 | 本地一键演示登录 |
 | GET | `/auth/capabilities` | 匿名 | 前端探测演示登录是否开启 |
+| GET | `/auth/register-cinemas` | 匿名 | 注册商家时可选影院及认领状态 |
 | GET | `/me` | 登录 | 当前用户 |
 
 登录请求：
@@ -36,7 +37,19 @@
 }
 ```
 
-普通账号使用 `/auth/register` 注册，`USER` 角色在注册事务中写入；之后用注册时设置的密码登录。上面的手机号只是格式示例，不是仓库内置账号。
+注册请求可传 `accountType` 与 `cinemaId`：
+
+```json
+{
+  "phone": "13900000000",
+  "password": "自行设置的密码",
+  "nickname": "影院店长",
+  "accountType": "CINEMA_ADMIN",
+  "cinemaId": 3
+}
+```
+
+`accountType` 省略或为空时按 `USER` 处理，兼容旧客户端。`USER` 在注册事务中写入普通观众角色；`CINEMA_ADMIN` 必须选择一个 `ACTIVE` 且尚未被认领的影院。一个商家账号只绑定一家影院，一家影院也只能有一个商家账号；并发抢绑由数据库唯一键兜底，失败返回 `409 CINEMA_ALREADY_CLAIMED`。
 
 `/auth/demo-login` 只在 `DEMO_LOGIN_ENABLED=true` 时开放，供本机快捷入口使用，请求只需传固定演示手机号：
 
@@ -132,6 +145,8 @@
 | GET | `/orders/{orderNo}` | 本人 | 订单详情 |
 | GET | `/me/orders` | 登录 | 当前用户全部订单 |
 | POST | `/orders/{orderNo}/cancel` | 本人 | 取消未支付订单 |
+| POST | `/orders/{orderNo}/coupon` | 本人 | 待支付订单选择或取消优惠券 |
+| POST | `/orders/{orderNo}/refund` | 本人 | 未核销已出票订单退款 |
 
 创建订单请求：
 
@@ -140,22 +155,33 @@
   "holdToken": "hld_...",
   "contactName": "张三",
   "contactPhone": "13800000000",
-  "idempotencyKey": "01J8...",
+  "idempotencyKey": "01J8..."
+}
+```
+
+选座确认与建单是一个动作：前端先占座，再立即用占座 token 创建订单并跳到待支付页。金额不接受客户端传入，由服务端按 `screening_seat.price` 汇总。`idempotencyKey` 在同一用户内唯一，重复请求返回已有订单；同一个占座 token 只能消费一次。座位在建单时就固定为该订单占用，待支付期间不会被占座清理任务释放。
+
+待支付页通过 `POST /orders/{orderNo}/coupon` 选择券：
+
+```json
+{
   "couponClaimId": 12
 }
 ```
 
-金额不接受客户端传入，由服务端按 `screening_seat.price` 汇总。`idempotencyKey` 在同一用户内唯一，重复请求返回已有订单。`couponClaimId` 可选；服务端校验券属于当前用户、适用于当前影院、仍在有效期且达到门槛后锁定券。响应包含 `originalAmount`、`discountAmount`、`totalAmount` 和 `couponClaimId`。
+传 `null` 表示不使用优惠券。服务端校验券属于当前用户、适用于当前影院、仍在有效期且达到门槛后锁定券，并重新计算 `discountAmount` 与 `totalAmount`。
 
 取消待支付订单会释放座位，并把 `LOCKED` 券退回 `AVAILABLE`；券池库存不增加。同一张券取消订单后可以再次用于新订单，支付成功后变为 `USED`，不能再用。
+
+退款只允许 `TICKET_ISSUED` 且所有票券仍为 `ISSUED` 的订单。成功后票券改为 `VOID`、订单改为 `REFUNDED`、座位释放、已使用优惠券恢复为 `AVAILABLE`；重复退款幂等返回已退款订单。票券一旦核销，订单进入 `USED`，退款返回 `409 ORDER_NOT_REFUNDABLE`。
 
 交易订单状态：
 
 ```text
-PENDING_PAYMENT -> PAID -> TICKET_ISSUED
-                              |
-                              v
-                            USED
+PENDING_PAYMENT -> PAID -> TICKET_ISSUED -> USED
+                                     |
+                                     v
+                                 REFUNDED
 PENDING_PAYMENT -> CLOSED
 ```
 
@@ -186,10 +212,10 @@ PENDING_PAYMENT -> CLOSED
 
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/coupons/offers?cinemaId=` | 匿名 | 当前可领取券 |
+| GET | `/coupons/offers?cinemaId=&cityCode=` | 匿名 | 当前城市/影院可领取券 |
 | POST | `/coupons/{templateId}/claims` | 登录 | 抢券 |
 | GET | `/me/coupons` | 登录 | 我的卡包 |
-| GET | `/coupons/available?cinemaId=` | 登录 | 当前影院可用于下单的券 |
+| GET | `/coupons/available?cinemaId=` | 登录 | 当前影院仍可新选用的券 |
 
 抢券使用 Redis Lua 原子判断库存与个人是否已领，成功后再执行 MySQL 条件扣减并插入领取记录。失败会补偿 Redis 预扣。`(user_id, coupon_template_id)` 唯一约束保证一个用户对同一模板只能领取一次。
 
@@ -201,7 +227,7 @@ AVAILABLE -> LOCKED -> USED
      +----------+  订单取消 / 超时关单
 ```
 
-领券错误包括 `COUPON_SOLD_OUT`、`COUPON_ALREADY_CLAIMED`、`COUPON_NOT_ACTIVE`。下单用券错误包括 `COUPON_NOT_AVAILABLE`、`COUPON_WRONG_CINEMA`、`COUPON_MIN_SPEND`、`COUPON_EXPIRED`。
+`cityCode` 用于按当前地区刷新领券列表，只返回该城市影院的券；不传时保持旧的全量列表兼容。待支付页读取完整卡包，只展示本影院、满足订单门槛且可新选用的券，并保留当前订单已锁定的那张券以供取消或切换。领券错误包括 `COUPON_SOLD_OUT`、`COUPON_ALREADY_CLAIMED`、`COUPON_NOT_ACTIVE`。下单用券错误包括 `COUPON_NOT_AVAILABLE`、`COUPON_WRONG_CINEMA`、`COUPON_MIN_SPEND`、`COUPON_EXPIRED`。
 
 ## 6.2 观后感
 
@@ -255,6 +281,7 @@ AVAILABLE -> LOCKED -> USED
 | POST | `/admin/cinemas/{id}/screenings` | CINEMA_ADMIN | 新增场次并生成座位快照 |
 | PUT | `/admin/cinemas/{id}/screenings/{screeningId}` | CINEMA_ADMIN | 编辑未售票场次、重算散场与可售座位价格 |
 | POST | `/admin/cinemas/{id}/screenings/{screeningId}/close` | CINEMA_ADMIN | 停售无售出座位的场次 |
+| GET | `/admin/cinemas/{id}/screenings/{screeningId}/seats` | CINEMA_ADMIN | 查看本影院场次座位图 |
 | GET | `/admin/cinemas/{id}/halls` | CINEMA_ADMIN | 可用影厅与座位规模 |
 | POST | `/admin/cinemas/{id}/halls` | CINEMA_ADMIN | 新增影厅并生成座位模板 |
 | PUT | `/admin/cinemas/{id}/halls/{hallId}` | CINEMA_ADMIN | 修改影厅资料；已有座位快照后禁止改行列规模 |
@@ -265,7 +292,7 @@ AVAILABLE -> LOCKED -> USED
 | POST | `/admin/cinemas/{id}/reviews/{reviewId}/status` | CINEMA_ADMIN | 隐藏或恢复违规点评 |
 | GET | `/admin/cinemas/{id}/statistics?from=&to=` | CINEMA_ADMIN | 区间票房、影片贡献与影厅上座率 |
 
-`dashboard` 返回 `screeningCount`、`soldSeatCount`、`revenueAmount` 和 `metrics`（待核销、待支付、超时待支付、上座率）。`revenueAmount` 按该影院当日场次下已支付订单的实付金额汇总，优惠订单不会按座位原价高估票房。影院运营必须存在 `cinema_admin` 映射，服务端按映射限制可访问影院。越权返回 `403 CINEMA_SCOPE_DENIED`。
+`dashboard` 返回 `screeningCount`、`soldSeatCount`、`revenueAmount` 和 `metrics`（待核销、待支付、超时待支付、上座率）。`revenueAmount` 按该影院当日场次下已支付订单的实付金额汇总，优惠订单不会按座位原价高估票房。影院运营必须存在 `cinema_admin` 映射，服务端按映射限制可访问影院。商家账号只绑定一家门店，前端影院选择在单店账号下禁用；越权返回 `403 CINEMA_SCOPE_DENIED`。
 
 新增场次请求：
 
@@ -282,7 +309,7 @@ AVAILABLE -> LOCKED -> USED
 
 服务端按影片时长自动计算 `endsAt`，拒绝开场时间早于当前时刻、影片或影厅不属于当前影院，以及同一影厅时间重叠。创建成功后从 `hall_seat` 模板复制该场次的 `screening_seat` 快照，初始状态为 `AVAILABLE`。同一影厅冲突返回 `409 HALL_TIME_CONFLICT`。
 
-停售只允许没有已售座位的场次；存在售出座位时返回 `409 SCREENING_HAS_SOLD_SEATS`。当前没有修改已售票场次关键信息、退款或座位禁用编辑。
+停售只允许没有已售座位的场次；存在售出座位时返回 `409 SCREENING_HAS_SOLD_SEATS`。当前没有修改已售票场次关键信息和座位禁用编辑。
 
 发券请求金额单位仍为分：
 
@@ -299,7 +326,7 @@ AVAILABLE -> LOCKED -> USED
 
 发券与查询券列表都会校验 `CINEMA_ADMIN` 角色和该影院的 `cinema_admin` 范围。
 
-场次编辑只允许未产生售出座位的 `ON_SALE` 场次，已售票场次返回 `409 SCREENING_ALREADY_STARTED`，已停售场次返回 `409 SCREENING_NOT_EDITABLE`。下架影片不能创建或编辑成新排片，但不影响历史场次。退款状态机仍在路线图中。
+场次编辑只允许未产生售出座位的 `ON_SALE` 场次，已售票场次返回 `409 SCREENING_ALREADY_STARTED`，已停售场次返回 `409 SCREENING_NOT_EDITABLE`。下架影片不能创建或编辑成新排片，但不影响历史场次。
 
 订单详情接口会再次校验订单所属场次的影院归属，跨影院订单号返回 `403 CINEMA_SCOPE_DENIED`。
 
@@ -350,10 +377,10 @@ AVAILABLE -> LOCKED -> USED
 ## 10. 尚未实现
 
 - 座位变化 WebSocket 推送。
-- 已售票场次修改时间/票价，以及停售后的自动退款。
+- 已售票场次修改时间/票价，以及停售后的批量自动退款。
 - 座位模板中的禁用座位编辑。
-- 退款、真实支付、消息队列和短信通知。
-- 优惠券转赠、叠加、退款返券。
+- 真实第三方支付、支付渠道退款回调、消息队列和短信通知。
+- 优惠券转赠、叠加、券池库存返还。
 - 点评正文配图上传；当前只支持运营维护影片海报与背景图。
 
 这些能力在路线图中单独列出，不应在简历或答辩中描述为已完成。

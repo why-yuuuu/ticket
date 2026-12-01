@@ -56,12 +56,28 @@ public class CouponService {
     }
 
     @Transactional(readOnly = true)
-    public List<CouponOfferView> offers(Long cinemaId) {
+    public List<CouponOfferView> offers(Long cinemaId, String cityCode) {
         LocalDateTime now = LocalDateTime.now();
+        List<Long> cityCinemaIds = cityCode == null || cityCode.isBlank()
+                ? List.of()
+                : cinemaMapper.selectList(
+                        Wrappers.<Cinema>lambdaQuery()
+                                .eq(Cinema::getCityCode, cityCode)
+                                .eq(Cinema::getStatus, "ACTIVE"))
+                        .stream().map(Cinema::id).toList();
+        if (cityCode != null && !cityCode.isBlank() && cityCinemaIds.isEmpty()) {
+            return List.of();
+        }
+        if (cinemaId != null && cityCode != null && !cityCode.isBlank()
+                && !cityCinemaIds.contains(cinemaId)) {
+            return List.of();
+        }
         List<CouponTemplate> templates = templateMapper.selectList(
                 Wrappers.<CouponTemplate>lambdaQuery()
                         .eq(CouponTemplate::getStatus, "ACTIVE")
                         .eq(cinemaId != null, CouponTemplate::getCinemaId, cinemaId)
+                        .in(cityCode != null && !cityCode.isBlank(), CouponTemplate::getCinemaId,
+                                cityCinemaIds)
                         .le(CouponTemplate::getStartsAt, now)
                         .gt(CouponTemplate::getEndsAt, now)
                         .gt(CouponTemplate::getRemainingStock, 0)
@@ -143,8 +159,9 @@ public class CouponService {
                         status = "EXPIRED";
                     }
                     Cinema cinema = cinemaMapper.selectById(template.cinemaId());
-                    return new MyCouponView(claim.id(), template.id(), template.name(),
-                            cinema == null ? null : cinema.name(), template.discountAmount(),
+                    return new MyCouponView(claim.id(), template.id(), template.cinemaId(),
+                            template.name(), cinema == null ? null : cinema.name(),
+                            template.discountAmount(),
                             template.minSpend(), status, template.endsAt().toString());
                 }).toList();
     }
@@ -208,6 +225,12 @@ public class CouponService {
     public void release(long userId, Long claimId) {
         if (claimId != null) {
             claimMapper.unlock(claimId, userId);
+        }
+    }
+
+    public void restoreAfterRefund(long userId, Long claimId) {
+        if (claimId != null && claimMapper.restoreAfterRefund(claimId, userId) != 1) {
+            throw BusinessException.conflict("COUPON_REFUND_STATE_CHANGED", "优惠券状态已变化");
         }
     }
 
@@ -332,6 +355,7 @@ public class CouponService {
     public record MyCouponView(
             long claimId,
             long templateId,
+            long cinemaId,
             String name,
             String cinemaName,
             int discountAmount,

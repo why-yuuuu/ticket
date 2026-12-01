@@ -74,6 +74,21 @@ async function demoLogin(phone) {
   return response.json()
 }
 
+async function api(path, token, options = {}) {
+  const response = await fetch(`${apiUrl}${path}`, {
+    ...options,
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers ?? {}),
+    },
+  })
+  if (!response.ok) {
+    throw new Error(`${path} failed: ${response.status} ${await response.text()}`)
+  }
+  return response.status === 204 ? null : response.json()
+}
+
 const userSession = await demoLogin('13800000001')
 const adminSession = await demoLogin('13800000002')
 const tomorrow = new Date(Date.now() + 86400000)
@@ -94,6 +109,43 @@ const screeningId = screenings[0]?.id
 if (!screeningId) {
   throw new Error(`No screenings available on ${tomorrowValue}`)
 }
+const seatMap = await api(`/screenings/${screeningId}/seats`, userSession.token)
+const availableSeatIds = seatMap.seats
+  .filter((seat) => seat.status === 'AVAILABLE')
+  .slice(0, 2)
+  .map((seat) => seat.id)
+if (availableSeatIds.length !== 2) {
+  throw new Error(`Not enough available seats for ${screeningId}`)
+}
+const hold = await api(`/screenings/${screeningId}/seat-holds`, userSession.token, {
+  method: 'POST',
+  body: JSON.stringify({
+    seatIds: availableSeatIds,
+    clientRequestId: crypto.randomUUID(),
+  }),
+})
+const paymentOrder = await api('/orders', userSession.token, {
+  method: 'POST',
+  body: JSON.stringify({
+    holdToken: hold.holdToken,
+    contactName: userSession.user.nickname,
+    contactPhone: userSession.user.phone,
+    idempotencyKey: crypto.randomUUID(),
+  }),
+})
+const paymentOffers = await api(
+  `/coupons/available?cinemaId=${screenings[0].cinemaId}`,
+  userSession.token,
+)
+const paymentCoupon = paymentOffers.find(
+  (coupon) => coupon.status === 'AVAILABLE' && coupon.minSpend <= paymentOrder.originalAmount,
+)
+if (paymentCoupon) {
+  await api(`/orders/${paymentOrder.orderNo}/coupon`, userSession.token, {
+    method: 'POST',
+    body: JSON.stringify({ couponClaimId: paymentCoupon.claimId }),
+  })
+}
 
 const desktop = { width: 1440, height: 900 }
 const phone = { width: 390, height: 844 }
@@ -104,6 +156,7 @@ results.push(['phone-movie-reviews', await shot('phone-movie-reviews', '/movies/
 results.push(['phone-coupons', await shot('phone-coupons', '/coupons', phone, userSession)])
 results.push(['phone-account', await shot('phone-account', '/account?tab=tickets', phone, userSession)])
 results.push(['phone-booking', await shot('phone-booking', `/booking/${screeningId}`, phone, userSession)])
+results.push(['phone-payment', await shot('phone-payment', `/pay/${paymentOrder.orderNo}`, phone, userSession)])
 results.push(['phone-movie-schedule', await shot('phone-movie-schedule', '/movies/1', phone, userSession)])
 results.push(['phone-login', await shot('phone-login', '/', phone, null, { openLogin: true })])
 results.push(['ops-account-redirect', await shot('ops-account-redirect', '/account', phone, adminSession)])

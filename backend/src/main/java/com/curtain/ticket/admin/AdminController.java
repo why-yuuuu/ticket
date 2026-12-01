@@ -83,6 +83,12 @@ public class AdminController {
         adminService.closeScreening(cinemaId, screeningId);
     }
 
+    @GetMapping("/cinemas/{cinemaId}/screenings/{screeningId}/seats")
+    public AdminService.ScreeningSeatView screeningSeats(
+            @PathVariable long cinemaId, @PathVariable long screeningId) {
+        return adminService.screeningSeats(cinemaId, screeningId);
+    }
+
     @PutMapping("/cinemas/{cinemaId}/screenings/{screeningId}")
     public AdminService.ScreeningRow updateScreening(
             @PathVariable long cinemaId,

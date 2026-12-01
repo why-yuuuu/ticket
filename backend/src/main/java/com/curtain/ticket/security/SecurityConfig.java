@@ -36,6 +36,7 @@ public class SecurityConfig {
                                 "/swagger-ui.html", "/ws/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/**", "/api/v1/payments/callback/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/capabilities").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/register-cinemas").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/movies/**", "/api/v1/cinemas/**",
                                 "/api/v1/screenings/**", "/api/v1/reviews", "/api/v1/reviews/**",
                                 "/api/v1/coupons/offers").permitAll()

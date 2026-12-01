@@ -209,4 +209,33 @@ result('uploadControls', {
 })
 await page.screenshot({ path: 'artifacts/current-ops-upload.png', fullPage: true })
 
+await page.goto('http://localhost:5173/ops?tab=screenings', { waitUntil: 'domcontentloaded' })
+await page.locator('.screening-manage-row').first().waitFor()
+await page.getByRole('button', { name: '查看场次座位图' }).first().click()
+await page.locator('.screening-seat-grid').waitFor()
+result('opsSeatMap', {
+  seats: await page.locator('.ops-seat-cell').count(),
+  legend: await page.locator('.screening-seat-legend').innerText(),
+  overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+})
+await page.screenshot({ path: 'artifacts/current-ops-seat-map.png', fullPage: true })
+await page.getByRole('button', { name: '关闭' }).click()
+
+const guestContext = await browser.newContext({ viewport: { width: 390, height: 844 } })
+const loginModalSession = await guestContext.newPage()
+await loginModalSession.goto('http://localhost:5173/', { waitUntil: 'domcontentloaded' })
+await loginModalSession.locator('.mini-movie-card').first().waitFor()
+await loginModalSession.getByRole('button', { name: /^登录$/ }).click()
+await loginModalSession.getByRole('button', { name: '还没有账号？立即注册' }).click()
+await loginModalSession.getByRole('button', { name: '影院商家' }).click()
+await loginModalSession.locator('.login-form select').waitFor()
+result('merchantRegistration', {
+  options: await loginModalSession.locator('.login-form select option').count(),
+  selectedCinema: await loginModalSession.locator('.login-form select').inputValue(),
+  loginButtons: await loginModalSession.locator('.demo-account').count(),
+  overflow: await loginModalSession.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+})
+await loginModalSession.screenshot({ path: 'artifacts/current-merchant-register.png' })
+await guestContext.close()
+
 await browser.close()

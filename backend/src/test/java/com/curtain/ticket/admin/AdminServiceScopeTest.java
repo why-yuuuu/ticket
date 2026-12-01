@@ -102,10 +102,10 @@ class AdminServiceScopeTest {
         when(orderMapper.selectList(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(
                 new TicketOrder(1L, "T-PAID", 7L, 3L, 9280, 1200, 1L,
                         "TICKET_ISSUED", 8080, "测试观众", "13912345678",
-                        "idem-1", startsAt.plusMinutes(10), startsAt, null, startsAt),
+                        "idem-1", startsAt.plusMinutes(10), startsAt, null, null, startsAt),
                 new TicketOrder(2L, "T-PENDING", 8L, 3L, 4600, 0, null,
                         "PENDING_PAYMENT", 4600, "待支付观众", "13912345679",
-                        "idem-2", startsAt.plusMinutes(10), null, null, startsAt)));
+                        "idem-2", startsAt.plusMinutes(10), null, null, null, startsAt)));
         when(ticketMapper.selectCount(org.mockito.ArgumentMatchers.any())).thenReturn(2L);
 
         var dashboard = service.dashboard(9L, date);
@@ -123,7 +123,7 @@ class AdminServiceScopeTest {
         when(orderMapper.selectOne(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new TicketOrder(1L, "T-CROSS", 7L, 3L, 4600, 0, null,
                         "TICKET_ISSUED", 4600, "测试观众", "13912345678",
-                        "idem-1", startsAt.plusMinutes(10), startsAt, null, startsAt));
+                        "idem-1", startsAt.plusMinutes(10), startsAt, null, null, startsAt));
         when(screeningMapper.selectById(3L))
                 .thenReturn(new Screening(3L, 1L, 10L, 1L, startsAt, startsAt.plusHours(2),
                         "国语", "2D", 4600, "ON_SALE"));

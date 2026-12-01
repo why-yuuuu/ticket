@@ -247,6 +247,26 @@ public class AdminService {
     }
 
     @Transactional(readOnly = true)
+    public ScreeningSeatView screeningSeats(long cinemaId, long screeningId) {
+        assertCinemaAdminScope(cinemaId);
+        Screening screening = screeningMapper.selectById(screeningId);
+        if (screening == null || !screening.cinemaId().equals(cinemaId)) {
+            throw BusinessException.forbidden("CINEMA_SCOPE_DENIED", "无权查看该场次座位");
+        }
+        List<ScreeningSeat> seats = seatMapper.selectList(
+                Wrappers.<ScreeningSeat>lambdaQuery()
+                        .eq(ScreeningSeat::getScreeningId, screeningId)
+                        .orderByAsc(ScreeningSeat::getRowNo)
+                        .orderByAsc(ScreeningSeat::getColumnNo));
+        Movie movie = movieMapper.selectById(screening.movieId());
+        return new ScreeningSeatView(screeningId,
+                movie == null ? "影片" : movie.title(), screening.startsAt().toString(),
+                seats.stream().map(seat -> new ScreeningSeatCell(
+                        seat.id(), seat.rowNo(), seat.columnNo(), seat.seatLabel(),
+                        seat.price(), seat.status())).toList());
+    }
+
+    @Transactional(readOnly = true)
     public List<HallView> halls(long cinemaId) {
         assertCinemaAdminScope(cinemaId);
         return cinemaAdminMapper.findHalls(cinemaId).stream()
@@ -625,6 +645,22 @@ public class AdminService {
             long soldCount,
             long availableCount,
             double occupancyRate) {
+    }
+
+    public record ScreeningSeatView(
+            long screeningId,
+            String movieTitle,
+            String startsAt,
+            List<ScreeningSeatCell> seats) {
+    }
+
+    public record ScreeningSeatCell(
+            long id,
+            int row,
+            int column,
+            String label,
+            int price,
+            String status) {
     }
 
     public record HallView(

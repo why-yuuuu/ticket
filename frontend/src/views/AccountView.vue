@@ -126,13 +126,12 @@ function movieOf(screeningId: number) {
   return screening ? movies.value.get(screening.movieId) : undefined
 }
 
-async function pay(order: Order) {
+async function cancel(order: Order) {
   acting.value = order.orderNo
   try {
-    await api.pay(order.orderNo)
-    ui.toast('支付成功，票券已生成', 'success')
+    await api.cancelOrder(order.orderNo)
+    ui.toast('订单已取消，座位已释放')
     await load()
-    tab.value = 'tickets'
   } catch (err) {
     ui.toast(apiError(err), 'error')
   } finally {
@@ -140,11 +139,12 @@ async function pay(order: Order) {
   }
 }
 
-async function cancel(order: Order) {
+async function refund(order: Order) {
+  if (!window.confirm('退款后票券将作废，座位会重新开放。确认申请退款吗？')) return
   acting.value = order.orderNo
   try {
-    await api.cancelOrder(order.orderNo)
-    ui.toast('订单已取消，座位已释放')
+    await api.refundOrder(order.orderNo)
+    ui.toast('退款成功，票券已作废，座位已释放', 'success')
     await load()
   } catch (err) {
     ui.toast(apiError(err), 'error')
@@ -293,11 +293,21 @@ onMounted(load)
               <button
                 class="btn btn-primary btn-sm"
                 :disabled="acting === order.orderNo"
-                @click="pay(order)"
+                @click="$router.push(`/pay/${order.orderNo}`)"
+              >
+                <CreditCard :size="15" />
+                去支付
+              </button>
+            </div>
+            <div v-else-if="order.status === 'TICKET_ISSUED'" class="order-actions">
+              <span class="order-refund-hint">未取票订单可申请退款</span>
+              <button
+                class="btn btn-ghost btn-sm"
+                :disabled="acting === order.orderNo"
+                @click="refund(order)"
               >
                 <LoaderCircle v-if="acting === order.orderNo" class="spin" :size="15" />
-                <CreditCard v-else :size="15" />
-                立即支付
+                申请退款
               </button>
             </div>
           </article>

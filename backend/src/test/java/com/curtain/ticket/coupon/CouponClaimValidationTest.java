@@ -15,6 +15,7 @@ import com.curtain.ticket.catalog.CinemaMapper;
 import com.curtain.ticket.common.api.BusinessException;
 import com.curtain.ticket.scheduling.ScreeningMapper;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -54,6 +55,23 @@ class CouponClaimValidationTest {
                         error -> assertThat(error.code()).isEqualTo("COUPON_NOT_AVAILABLE"));
 
         verify(claimMapper, never()).lock(anyLong(), anyLong());
+    }
+
+    @Test
+    void availableCouponsExposeCinemaIdForPaymentPageFiltering() {
+        CouponTemplate template = activeTemplate();
+        CouponClaim claim = new CouponClaim(
+                5L, 21L, 7L, "AVAILABLE", LocalDateTime.now(), null, LocalDateTime.now());
+        when(claimMapper.selectList(any())).thenReturn(List.of(claim));
+        when(templateMapper.selectById(21L)).thenReturn(template);
+        when(cinemaMapper.selectById(1L))
+                .thenReturn(new com.curtain.ticket.catalog.Cinema(
+                        1L, "310000", "测试影院", "测试路", null, null, null, "ACTIVE"));
+
+        var coupons = service.availableForCinema(7L, 1L);
+
+        assertThat(coupons).hasSize(1);
+        assertThat(coupons.getFirst().cinemaId()).isEqualTo(1L);
     }
 
     private CouponTemplate activeTemplate() {

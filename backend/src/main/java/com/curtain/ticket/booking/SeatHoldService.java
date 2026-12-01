@@ -155,6 +155,11 @@ public class SeatHoldService {
                         .eq(SeatHold::getConsumed, false));
     }
 
+    @Transactional
+    public int consume(long userId, String token) {
+        return seatHoldMapper.consume(token, userId);
+    }
+
     private void releaseInFreshTransaction(long screeningId, String token) {
         try {
             transactionTemplate.executeWithoutResult(

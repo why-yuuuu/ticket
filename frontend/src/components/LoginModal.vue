@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { Eye, EyeOff, LoaderCircle, LockKeyhole, Phone, ServerOff, X } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
 import { apiError } from '../api/http'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
+import type { RegisterCinema } from '../api/types'
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -19,11 +20,18 @@ const demoLoginEnabled = ref(false)
 const capabilitiesLoading = ref(false)
 const capabilitiesChecked = ref(false)
 const capabilitiesError = ref(false)
+const registerCinemas = ref<RegisterCinema[]>([])
+const registerCinemasLoading = ref(false)
 const form = reactive({
   phone: '',
   password: '',
   nickname: '',
+  accountType: 'USER' as 'USER' | 'CINEMA_ADMIN',
+  cinemaId: 0,
 })
+const availableRegisterCinemas = computed(() =>
+  registerCinemas.value.filter((cinema) => !cinema.claimed),
+)
 
 const demoAccounts = [
   { phone: '13800000001', title: '观众演示', hint: '浏览、选座、购票' },
@@ -42,8 +50,38 @@ watch(
     demoLoading.value = ''
     form.password = ''
     void checkCapabilities()
+    if (mode.value === 'register') void loadRegisterCinemas()
   },
 )
+
+watch(
+  () => form.accountType,
+  (type) => {
+    if (type === 'CINEMA_ADMIN' && !registerCinemas.value.length) {
+      void loadRegisterCinemas()
+    }
+  },
+)
+
+function switchMode() {
+  mode.value = mode.value === 'login' ? 'register' : 'login'
+  error.value = ''
+  if (mode.value === 'register') void loadRegisterCinemas()
+}
+
+async function loadRegisterCinemas() {
+  if (registerCinemas.value.length || registerCinemasLoading.value) return
+  registerCinemasLoading.value = true
+  try {
+    registerCinemas.value = await api.registerCinemas()
+    const firstAvailable = registerCinemas.value.find((cinema) => !cinema.claimed)
+    form.cinemaId = form.cinemaId || firstAvailable?.id || 0
+  } catch (err) {
+    error.value = apiError(err)
+  } finally {
+    registerCinemasLoading.value = false
+  }
+}
 
 async function checkCapabilities() {
   if (demoHidden) {
@@ -72,7 +110,13 @@ async function submit() {
     const user =
       mode.value === 'login'
         ? await auth.login(form.phone, form.password)
-        : await auth.register(form.phone, form.password, form.nickname)
+        : await auth.register(
+            form.phone,
+            form.password,
+            form.nickname,
+            form.accountType,
+            form.accountType === 'CINEMA_ADMIN' ? form.cinemaId : undefined,
+          )
     ui.closeLogin()
     ui.toast(`欢迎回来，${user.nickname}`, 'success')
     if (user.roles.includes('CINEMA_ADMIN')) {
@@ -120,11 +164,49 @@ async function quickLogin(phone: string) {
 
         <div class="login-head">
           <span class="brand-mark"><LockKeyhole :size="19" /></span>
-          <p>{{ mode === 'login' ? '继续你的观影计划' : '创建一张新的观影通行证' }}</p>
+          <p>{{ mode === 'login' ? '继续你的观影计划' : '观众或影院运营，都从这里开始' }}</p>
           <h2>{{ mode === 'login' ? '登录幕间' : '注册账号' }}</h2>
         </div>
 
         <form class="login-form" @submit.prevent="submit">
+          <div v-if="mode === 'register'" class="account-type-switch" role="group" aria-label="账号类型">
+            <button
+              type="button"
+              :class="{ active: form.accountType === 'USER' }"
+              @click="form.accountType = 'USER'"
+            >
+              观众
+            </button>
+            <button
+              type="button"
+              :class="{ active: form.accountType === 'CINEMA_ADMIN' }"
+              @click="form.accountType = 'CINEMA_ADMIN'"
+            >
+              影院商家
+            </button>
+          </div>
+          <label v-if="mode === 'register' && form.accountType === 'CINEMA_ADMIN'" class="field">
+            <span>运营影院</span>
+            <select v-model.number="form.cinemaId" required :disabled="registerCinemasLoading">
+              <option :value="0" disabled>
+                {{ registerCinemasLoading ? '正在读取影院' : '选择一家线下影院' }}
+              </option>
+              <option
+                v-for="cinema in registerCinemas"
+                :key="cinema.id"
+                :value="cinema.id"
+                :disabled="cinema.claimed"
+              >
+                {{ cinema.name }} · {{ cinema.address }}{{ cinema.claimed ? '（已有运营）' : '' }}
+              </option>
+            </select>
+            <small
+              v-if="!registerCinemasLoading && !availableRegisterCinemas.length"
+              class="field-hint"
+            >
+              当前没有未绑定的影院，请联系平台新增门店。
+            </small>
+          </label>
           <label v-if="mode === 'register'" class="field">
             <span>昵称</span>
             <input v-model.trim="form.nickname" required maxlength="30" placeholder="怎么称呼你" />
@@ -168,9 +250,16 @@ async function quickLogin(phone: string) {
           </label>
 
           <p v-if="error" class="form-error">{{ error }}</p>
-          <button class="btn btn-primary btn-block" :disabled="loading" type="submit">
+          <button
+            class="btn btn-primary btn-block"
+            :disabled="loading
+              || (mode === 'register'
+                && form.accountType === 'CINEMA_ADMIN'
+                && !form.cinemaId)"
+            type="submit"
+          >
             <LoaderCircle v-if="loading" class="spin" :size="17" />
-            {{ loading ? '处理中' : mode === 'login' ? '登录' : '注册并登录' }}
+            {{ loading ? '处理中' : mode === 'login' ? '登录' : form.accountType === 'CINEMA_ADMIN' ? '创建商家账号' : '注册并登录' }}
           </button>
         </form>
 
@@ -211,7 +300,7 @@ async function quickLogin(phone: string) {
           后重试。
         </p>
 
-        <button class="text-switch" @click="mode = mode === 'login' ? 'register' : 'login'">
+        <button class="text-switch" @click="switchMode">
           {{ mode === 'login' ? '还没有账号？立即注册' : '已有账号？返回登录' }}
         </button>
       </section>

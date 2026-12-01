@@ -61,12 +61,15 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-  offers.value = await api.couponOffers().catch(() => [])
+  offers.value = await api.couponOffers(undefined, location.selection.cityCode).catch(() => [])
 })
 
 watch(
   () => location.selection.cityCode,
-  loadCinemas,
+  async () => {
+    await loadCinemas()
+    offers.value = await api.couponOffers(undefined, location.selection.cityCode).catch(() => [])
+  },
 )
 
 function chooseLocation(selection: LocationSelection) {

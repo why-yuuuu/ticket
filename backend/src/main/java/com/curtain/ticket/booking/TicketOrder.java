@@ -31,6 +31,7 @@ public class TicketOrder {
     private LocalDateTime expiresAt;
     private LocalDateTime paidAt;
     private LocalDateTime closedAt;
+    private LocalDateTime refundedAt;
     private LocalDateTime createdAt;
 
     public Long id() { return id; }
@@ -47,6 +48,8 @@ public class TicketOrder {
     public String idempotencyKey() { return idempotencyKey; }
     public LocalDateTime expiresAt() { return expiresAt; }
     public LocalDateTime paidAt() { return paidAt; }
+    public LocalDateTime closedAt() { return closedAt; }
+    public LocalDateTime refundedAt() { return refundedAt; }
     public LocalDateTime createdAt() { return createdAt; }
 }
 

@@ -26,8 +26,10 @@ public class CouponController {
     }
 
     @GetMapping("/coupons/offers")
-    public List<CouponService.CouponOfferView> offers(@RequestParam(required = false) Long cinemaId) {
-        return couponService.offers(cinemaId);
+    public List<CouponService.CouponOfferView> offers(
+            @RequestParam(required = false) Long cinemaId,
+            @RequestParam(required = false) String cityCode) {
+        return couponService.offers(cinemaId, cityCode);
     }
 
     @GetMapping("/me/coupons")

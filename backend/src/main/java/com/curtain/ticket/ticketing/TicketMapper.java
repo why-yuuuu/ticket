@@ -41,6 +41,16 @@ public interface TicketMapper extends BaseMapper<Ticket> {
             """)
     List<Ticket> findAnyByOrderNo(@Param("orderNo") String orderNo);
 
+    @Update("""
+            UPDATE ticket t
+              JOIN order_item oi ON oi.id = t.order_item_id
+              JOIN ticket_order o ON o.id = oi.order_id
+               SET t.status = 'VOID'
+             WHERE o.order_no = #{orderNo}
+               AND t.status = 'ISSUED'
+            """)
+    int voidIssuedByOrderNo(@Param("orderNo") String orderNo);
+
     @Select("""
             SELECT COUNT(*)
               FROM ticket t

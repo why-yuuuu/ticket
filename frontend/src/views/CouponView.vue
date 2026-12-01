@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { BadgePercent, ChevronRight, Gift, MapPin, TicketPercent } from 'lucide-vue-next'
 import { api } from '../api'
 import { apiError } from '../api/http'
@@ -7,9 +7,11 @@ import type { Cinema, CouponOffer, MyCoupon } from '../api/types'
 import { money, shortDate } from '../lib/format'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
+import { useLocationStore } from '../stores/location'
 
 const auth = useAuthStore()
 const ui = useUiStore()
+const location = useLocationStore()
 const offers = ref<CouponOffer[]>([])
 const coupons = ref<MyCoupon[]>([])
 const cinemas = ref<Cinema[]>([])
@@ -32,8 +34,8 @@ async function load() {
   error.value = ''
   try {
     const [offerList, cinemaList, couponList] = await Promise.all([
-      api.couponOffers(),
-      api.cinemas(),
+      api.couponOffers(undefined, location.selection.cityCode),
+      api.cinemas(location.selection.cityCode),
       auth.isLoggedIn ? api.myCoupons() : Promise.resolve([]),
     ])
     offers.value = offerList
@@ -64,6 +66,10 @@ async function claim(offer: CouponOffer) {
 }
 
 onMounted(load)
+watch(() => location.selection.cityCode, () => {
+  selectedCinema.value = 'all'
+  void load()
+})
 </script>
 
 <template>
@@ -132,7 +138,7 @@ onMounted(load)
       <BadgePercent :size="18" />
       <div>
         <strong>领券后使用</strong>
-        <span>选座确认页会自动读取本影院可用优惠，一单限用一张。</span>
+        <span>待支付页会自动读取本影院可用优惠，一单限用一张。</span>
       </div>
     </section>
   </div>

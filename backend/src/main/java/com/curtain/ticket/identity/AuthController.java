@@ -28,7 +28,8 @@ public class AuthController {
 
     @PostMapping("/auth/register")
     public AuthService.LoginResult register(@Valid @RequestBody RegisterRequest request) {
-        return authService.register(request.phone(), request.password(), request.nickname());
+        return authService.register(request.phone(), request.password(), request.nickname(),
+                request.accountType(), request.cinemaId());
     }
 
     @PostMapping("/auth/login")
@@ -51,6 +52,11 @@ public class AuthController {
         return new AuthCapabilities(demoLoginEnabled);
     }
 
+    @GetMapping("/auth/register-cinemas")
+    public java.util.List<AuthService.RegisterCinemaView> registerCinemas() {
+        return authService.registerCinemas();
+    }
+
     public record AuthCapabilities(boolean demoLoginEnabled) {
     }
 
@@ -63,7 +69,10 @@ public class AuthController {
             String password,
             @NotBlank(message = "昵称不能为空")
             @Size(max = 30, message = "昵称最多 30 个字符")
-            String nickname) {
+            String nickname,
+            @Pattern(regexp = "^$|USER|CINEMA_ADMIN$", message = "账号类型不正确")
+            String accountType,
+            Long cinemaId) {
     }
 
     public record LoginRequest(

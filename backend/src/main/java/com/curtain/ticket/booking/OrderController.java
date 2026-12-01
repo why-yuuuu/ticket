@@ -26,7 +26,7 @@ public class OrderController {
     @PostMapping("/orders")
     public OrderService.OrderView create(@Valid @RequestBody CreateOrderRequest request) {
         return orderService.create(CurrentUser.id(), request.holdToken(), request.contactName(),
-                request.contactPhone(), request.idempotencyKey(), request.couponClaimId());
+                request.contactPhone(), request.idempotencyKey());
     }
 
     @GetMapping("/orders/{orderNo}")
@@ -44,6 +44,18 @@ public class OrderController {
         orderService.cancel(CurrentUser.id(), orderNo);
     }
 
+    @PostMapping("/orders/{orderNo}/coupon")
+    public OrderService.OrderView updateCoupon(
+            @PathVariable String orderNo,
+            @RequestBody UpdateCouponRequest request) {
+        return orderService.updateCoupon(CurrentUser.id(), orderNo, request.couponClaimId());
+    }
+
+    @PostMapping("/orders/{orderNo}/refund")
+    public OrderService.OrderView refund(@PathVariable String orderNo) {
+        return orderService.refund(CurrentUser.id(), orderNo);
+    }
+
     public record CreateOrderRequest(
             @NotBlank(message = "占座凭证不能为空") String holdToken,
             @NotBlank(message = "联系人不能为空")
@@ -53,7 +65,10 @@ public class OrderController {
             @Pattern(regexp = "^1\\d{10}$", message = "联系电话格式不正确")
             String contactPhone,
             @NotBlank(message = "幂等键不能为空") String idempotencyKey,
-            Long couponClaimId) {
+            Long ignoredCouponClaimId) {
+    }
+
+    public record UpdateCouponRequest(Long couponClaimId) {
     }
 }
 

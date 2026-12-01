@@ -8,7 +8,6 @@ import com.curtain.ticket.booking.TicketOrderMapper;
 import com.curtain.ticket.common.api.BusinessException;
 import com.curtain.ticket.config.AppProperties;
 import com.curtain.ticket.coupon.CouponService;
-import com.curtain.ticket.scheduling.ScreeningSeatMapper;
 import com.curtain.ticket.ticketing.Ticket;
 import com.curtain.ticket.ticketing.TicketMapper;
 import java.time.LocalDateTime;
@@ -29,7 +28,6 @@ public class PaymentService {
     private final OrderItemMapper orderItemMapper;
     private final PaymentMapper paymentMapper;
     private final TicketMapper ticketMapper;
-    private final ScreeningSeatMapper seatMapper;
     private final AppProperties properties;
     private final CouponService couponService;
 
@@ -38,14 +36,12 @@ public class PaymentService {
             OrderItemMapper orderItemMapper,
             PaymentMapper paymentMapper,
             TicketMapper ticketMapper,
-            ScreeningSeatMapper seatMapper,
             AppProperties properties,
             CouponService couponService) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.paymentMapper = paymentMapper;
         this.ticketMapper = ticketMapper;
-        this.seatMapper = seatMapper;
         this.properties = properties;
         this.couponService = couponService;
     }
@@ -151,10 +147,6 @@ public class PaymentService {
             if (existing == null) {
                 insertTicket(item, order);
             }
-        }
-        var seatIds = items.stream().map(OrderItem::getScreeningSeatId).toList();
-        if (!seatIds.isEmpty()) {
-            seatMapper.markSoldBySeatIds(order.screeningId(), seatIds);
         }
         orderMapper.markTicketIssued(order.id());
     }

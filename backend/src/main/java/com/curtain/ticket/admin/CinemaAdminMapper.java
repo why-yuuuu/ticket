@@ -13,6 +13,30 @@ import org.apache.ibatis.annotations.Update;
 public interface CinemaAdminMapper {
 
     @Select("""
+            SELECT c.id, c.city_code, c.name, c.address, c.longitude, c.latitude,
+                   c.phone, c.status
+              FROM cinema c
+             WHERE c.status = 'ACTIVE'
+             ORDER BY c.city_code, c.id
+            """)
+    List<Cinema> findActiveCinemas();
+
+    @Select("""
+            SELECT COUNT(*)
+              FROM cinema_admin
+             WHERE cinema_id = #{cinemaId}
+            """)
+    Integer countForCinema(@Param("cinemaId") long cinemaId);
+
+    @Insert("""
+            INSERT INTO cinema_admin (user_id, cinema_id)
+            VALUES (#{userId}, #{cinemaId})
+            """)
+    int bindCinema(
+            @Param("userId") long userId,
+            @Param("cinemaId") long cinemaId);
+
+    @Select("""
             SELECT COUNT(*)
               FROM cinema_admin
              WHERE user_id = #{userId}

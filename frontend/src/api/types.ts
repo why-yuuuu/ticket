@@ -71,6 +71,14 @@ export interface AuthCapabilities {
   demoLoginEnabled: boolean
 }
 
+export interface RegisterCinema {
+  id: number
+  cityCode: string
+  name: string
+  address: string
+  claimed: boolean
+}
+
 export interface HoldResult {
   holdToken: string
   screeningId: number
@@ -96,6 +104,7 @@ export interface Order {
   contactName: string
   contactPhone: string
   items: OrderItem[]
+  refundedAt?: string
 }
 
 export interface Payment {
@@ -179,6 +188,20 @@ export interface AdminScreening {
   occupancyRate: number
 }
 
+export interface AdminScreeningSeats {
+  screeningId: number
+  movieTitle: string
+  startsAt: string
+  seats: {
+    id: number
+    row: number
+    column: number
+    label: string
+    price: number
+    status: 'AVAILABLE' | 'HELD' | 'SOLD' | 'DISABLED'
+  }[]
+}
+
 export interface AdminCheckin {
   ticketNo: string
   movieTitle: string
@@ -257,6 +280,7 @@ export interface CouponClaim {
 export interface MyCoupon {
   claimId: number
   templateId: number
+  cinemaId: number
   name: string
   cinemaName: string
   discountAmount: number

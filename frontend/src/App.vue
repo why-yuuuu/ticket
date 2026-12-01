@@ -192,7 +192,7 @@ function logout() {
         <strong>幕间</strong>
       </RouterLink>
       <strong v-if="route.meta.top" class="mini-subpage-title">
-        {{ route.path.startsWith('/booking') ? '选择座位' : route.path.startsWith('/account') ? '我的' : '影片详情' }}
+        {{ route.path.startsWith('/booking') ? '选择座位' : route.path.startsWith('/pay/') ? '确认支付' : route.path.startsWith('/account') ? '我的' : '影片详情' }}
       </strong>
       <div class="mini-header-actions">
         <button v-if="!auth.isLoggedIn" class="mini-login" @click="ui.openLogin()">
@@ -242,7 +242,7 @@ function logout() {
       <RouterView />
     </main>
 
-    <BottomNav v-if="!route.path.startsWith('/booking/')" />
+    <BottomNav v-if="!route.path.startsWith('/booking/') && !route.path.startsWith('/pay/')" />
     <div v-if="accountModalOpen" class="modal-backdrop" @click.self="accountModalOpen = false">
       <section class="account-info-modal" role="dialog" aria-modal="true" aria-labelledby="account-info-title">
         <button class="modal-close icon-btn" aria-label="关闭" @click="accountModalOpen = false">

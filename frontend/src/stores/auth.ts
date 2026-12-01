@@ -25,8 +25,14 @@ export const useAuthStore = defineStore('auth', () => {
     return result.user
   }
 
-  async function register(phone: string, password: string, nickname: string) {
-    const result = await api.register(phone, password, nickname)
+  async function register(
+    phone: string,
+    password: string,
+    nickname: string,
+    accountType: 'USER' | 'CINEMA_ADMIN' = 'USER',
+    cinemaId?: number,
+  ) {
+    const result = await api.register(phone, password, nickname, accountType, cinemaId)
     setSession(result.token, result.user)
     return result.user
   }

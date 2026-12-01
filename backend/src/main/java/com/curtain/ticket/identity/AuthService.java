@@ -1,6 +1,9 @@
 package com.curtain.ticket.identity;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.curtain.ticket.admin.CinemaAdminMapper;
+import com.curtain.ticket.catalog.Cinema;
+import com.curtain.ticket.catalog.CinemaMapper;
 import com.curtain.ticket.common.api.BusinessException;
 import com.curtain.ticket.security.JwtService;
 import java.util.List;
@@ -14,27 +17,55 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
 
     private final UserMapper userMapper;
+    private final CinemaMapper cinemaMapper;
+    private final CinemaAdminMapper cinemaAdminMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final boolean demoLoginEnabled;
 
     public AuthService(
             UserMapper userMapper,
+            CinemaMapper cinemaMapper,
+            CinemaAdminMapper cinemaAdminMapper,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             @Value("${app.demo-login.enabled:false}") boolean demoLoginEnabled) {
         this.userMapper = userMapper;
+        this.cinemaMapper = cinemaMapper;
+        this.cinemaAdminMapper = cinemaAdminMapper;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.demoLoginEnabled = demoLoginEnabled;
     }
 
     @Transactional
-    public LoginResult register(String phone, String password, String nickname) {
+    public LoginResult register(
+            String phone, String password, String nickname, String accountType, Long cinemaId) {
         AppUser existing = userMapper.selectOne(
                 Wrappers.<AppUser>lambdaQuery().eq(AppUser::getPhone, phone));
         if (existing != null) {
             throw BusinessException.conflict("PHONE_ALREADY_EXISTS", "该手机号已注册");
+        }
+        String normalizedAccountType = accountType == null || accountType.isBlank()
+                ? "USER"
+                : accountType.trim();
+        boolean cinemaAdmin = "CINEMA_ADMIN".equals(normalizedAccountType);
+        if (!cinemaAdmin && !"USER".equals(normalizedAccountType)) {
+            throw BusinessException.badRequest("ACCOUNT_TYPE_INVALID", "账号类型不正确");
+        }
+        if (cinemaAdmin) {
+            if (cinemaId == null) {
+                throw BusinessException.badRequest("CINEMA_REQUIRED", "请选择要运营的影院");
+            }
+            Cinema cinema = cinemaMapper.selectById(cinemaId);
+            if (cinema == null || !"ACTIVE".equals(cinema.status())) {
+                throw BusinessException.notFound("CINEMA_NOT_FOUND", "影院不存在或已停用");
+            }
+            Integer claimed = cinemaAdminMapper.countForCinema(cinemaId);
+            if (claimed != null && claimed > 0) {
+                throw BusinessException.conflict(
+                        "CINEMA_ALREADY_CLAIMED", "该影院已有运营账号，请联系平台处理");
+            }
         }
         AppUser user = new AppUser(null, phone, passwordEncoder.encode(password), nickname, "ACTIVE");
         try {
@@ -42,10 +73,27 @@ public class AuthService {
         } catch (DuplicateKeyException ex) {
             throw BusinessException.conflict("PHONE_ALREADY_EXISTS", "该手机号已注册");
         }
-        if (userMapper.addRole(user.id(), "USER") != 1) {
-            throw new IllegalStateException("USER role is missing from the role table");
+        String role = cinemaAdmin ? "CINEMA_ADMIN" : "USER";
+        if (userMapper.addRole(user.id(), role) != 1) {
+            throw new IllegalStateException(role + " role is missing from the role table");
         }
-        return issue(user, List.of("USER"));
+        if (cinemaAdmin) {
+            try {
+                cinemaAdminMapper.bindCinema(user.id(), cinemaId);
+            } catch (DuplicateKeyException ex) {
+                throw BusinessException.conflict(
+                        "CINEMA_ALREADY_CLAIMED", "该影院刚刚被其他运营账号绑定");
+            }
+        }
+        return issue(user, List.of(role));
+    }
+
+    public List<RegisterCinemaView> registerCinemas() {
+        return cinemaAdminMapper.findActiveCinemas().stream()
+                .map(cinema -> new RegisterCinemaView(
+                        cinema.id(), cinema.cityCode(), cinema.name(), cinema.address(),
+                        cinemaAdminMapper.countForCinema(cinema.id()) > 0))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -97,6 +145,14 @@ public class AuthService {
     }
 
     public record UserView(Long id, String phone, String nickname, List<String> roles) {
+    }
+
+    public record RegisterCinemaView(
+            Long id,
+            String cityCode,
+            String name,
+            String address,
+            boolean claimed) {
     }
 }
 

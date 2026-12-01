@@ -35,6 +35,7 @@ import type {
   AdminOrder,
   AdminReview,
   AdminScreening,
+  AdminScreeningSeats,
   AdminStatistics,
   Cinema,
   CouponTemplate,
@@ -72,6 +73,9 @@ const pickupCode = ref('')
 const checkingIn = ref(false)
 const checkinError = ref('')
 const checkinSuccess = ref('')
+const seatMapOpen = ref(false)
+const seatMapLoading = ref(false)
+const seatMapData = ref<AdminScreeningSeats | null>(null)
 const schedulerOpen = ref(false)
 const couponOpen = ref(false)
 const movieOpen = ref(false)
@@ -162,6 +166,7 @@ const statusLabel: Record<string, string> = {
   PAID: '已支付',
   TICKET_ISSUED: '待核销',
   USED: '已核销',
+  REFUNDED: '已退款',
   CLOSED: '已关闭',
   ON_SALE: '售票中',
   CLOSED_SCREENING: '已停售',
@@ -257,6 +262,21 @@ async function closeScreening(item: AdminScreening) {
     ui.toast('场次已停售', 'neutral')
   } catch (err) {
     ui.toast(apiError(err), 'error')
+  }
+}
+
+async function openScreeningSeats(item: AdminScreening) {
+  if (!selectedCinema.value) return
+  seatMapOpen.value = true
+  seatMapLoading.value = true
+  seatMapData.value = null
+  try {
+    seatMapData.value = await api.adminScreeningSeats(selectedCinema.value, item.id)
+  } catch (err) {
+    ui.toast(apiError(err), 'error')
+    seatMapOpen.value = false
+  } finally {
+    seatMapLoading.value = false
   }
 }
 
@@ -610,7 +630,7 @@ watch([selectedCinema, selectedDate, orderStatus], refresh)
         <div class="ops-head-actions">
           <label class="ops-select">
             <MapPin :size="15" />
-            <select :value="selectedCinema ?? ''" @change="changeCinema">
+            <select :value="selectedCinema ?? ''" :disabled="cinemas.length <= 1" @change="changeCinema">
               <option v-for="cinema in cinemas" :key="cinema.id" :value="cinema.id">{{ cinema.name }}</option>
             </select>
             <ChevronDown :size="14" />
@@ -729,9 +749,12 @@ watch([selectedCinema, selectedDate, orderStatus], refresh)
               <div class="screening-manage-main"><strong>{{ item.movieTitle }}</strong><span>{{ item.hallName }} · {{ money(item.basePrice) }} 起</span></div>
               <div class="screening-manage-capacity"><span>已售 {{ item.soldCount }} / {{ item.seatCount }}</span><div class="occupancy-bar"><span :style="{ width: `${item.occupancyRate}%` }"></span></div></div>
               <i class="ops-status" :data-status="item.status">{{ item.status === 'ON_SALE' ? '售票中' : '已停售' }}</i>
-              <div v-if="item.status === 'ON_SALE'" class="ops-row-actions">
-                <button class="ops-icon-button" title="编辑未售出场次" @click="editScreening(item)"><Pencil :size="15" /></button>
-                <button class="ops-icon-button" title="停售" @click="closeScreening(item)"><X :size="16" /></button>
+              <div class="ops-row-actions">
+                <button class="ops-icon-button" title="查看场次座位图" aria-label="查看场次座位图" @click="openScreeningSeats(item)">
+                  <UsersRound :size="15" />
+                </button>
+                <button v-if="item.status === 'ON_SALE'" class="ops-icon-button" title="编辑未售出场次" @click="editScreening(item)"><Pencil :size="15" /></button>
+                <button v-if="item.status === 'ON_SALE'" class="ops-icon-button" title="停售" @click="closeScreening(item)"><X :size="16" /></button>
               </div>
             </article>
           </div>
@@ -808,6 +831,7 @@ watch([selectedCinema, selectedDate, orderStatus], refresh)
               <option value="PENDING_PAYMENT">待支付</option>
               <option value="TICKET_ISSUED">待核销</option>
               <option value="USED">已核销</option>
+              <option value="REFUNDED">已退款</option>
               <option value="CLOSED">已关闭</option>
             </select>
             <button class="ops-button ghost" @click="refresh">筛选</button>
@@ -1054,6 +1078,52 @@ watch([selectedCinema, selectedDate, orderStatus], refresh)
 
     <div v-if="orderLoading" class="ops-modal-backdrop">
       <div class="ops-modal ops-order-loading"><LoaderCircle class="spin" :size="23" /></div>
+    </div>
+
+    <div v-if="seatMapOpen" class="ops-modal-backdrop" @click.self="seatMapOpen = false">
+      <section class="ops-modal screening-seat-modal">
+        <div class="ops-modal-head">
+          <div>
+            <span class="ops-overline">SCREENING SEATS</span>
+            <h2>{{ seatMapData ? `${seatMapData.movieTitle} · 座位图` : '场次座位图' }}</h2>
+          </div>
+          <button type="button" class="ops-icon-button" aria-label="关闭" @click="seatMapOpen = false">
+            <X :size="18" />
+          </button>
+        </div>
+        <div v-if="seatMapLoading" class="ops-empty">
+          <LoaderCircle class="spin" :size="22" />
+        </div>
+        <template v-else-if="seatMapData">
+          <div class="screening-seat-summary">
+            <span>{{ seatMapData.startsAt ? fullDateTime(seatMapData.startsAt) : '' }}</span>
+            <span>可售 {{ seatMapData.seats.filter((seat) => seat.status === 'AVAILABLE').length }}</span>
+            <span>锁定 {{ seatMapData.seats.filter((seat) => seat.status === 'HELD').length }}</span>
+            <span>已售 {{ seatMapData.seats.filter((seat) => seat.status === 'SOLD').length }}</span>
+          </div>
+          <div class="screening-seat-legend">
+            <span><i class="seat-state available"></i>可售</span>
+            <span><i class="seat-state held"></i>锁定</span>
+            <span><i class="seat-state sold"></i>已售</span>
+            <span><i class="seat-state disabled"></i>停用</span>
+          </div>
+          <div class="screening-seat-scroll">
+            <div
+              class="screening-seat-grid"
+              :style="{ '--ops-seat-cols': Math.max(...seatMapData.seats.map((seat) => seat.column), 1) }"
+            >
+              <i
+                v-for="seat in seatMapData.seats"
+                :key="seat.id"
+                class="ops-seat-cell"
+                :class="seat.status.toLowerCase()"
+                :style="{ gridColumn: seat.column, gridRow: seat.row }"
+                :title="`${seat.label} · ${money(seat.price)} · ${seat.status}`"
+              ></i>
+            </div>
+          </div>
+        </template>
+      </section>
     </div>
 
     <div v-if="reviewModalOpen" class="ops-modal-backdrop" @click.self="reviewModalOpen = false">

@@ -44,6 +44,12 @@ const router = createRouter({
       meta: { top: true },
     },
     {
+      path: '/pay/:orderNo',
+      name: 'payment',
+      component: () => import('./views/PaymentView.vue'),
+      meta: { top: true },
+    },
+    {
       path: '/account',
       name: 'account',
       component: () => import('./views/AccountView.vue'),

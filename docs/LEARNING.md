@@ -65,10 +65,10 @@ git status --short
 2. 读 `docs/DOMAIN.md`，手画 `hall_seat -> screening_seat -> order_item -> ticket` 关系。
 3. 启动后端，用 Swagger 调通一条只读链路。
 4. 阅读 `SeatHoldService`，沿着“校验 -> Redisson 锁 -> 条件更新 -> 写占座记录”的顺序理解锁座。
-5. 阅读 `PaymentService`，先找幂等检查，再看出票和座位售出更新。
+5. 阅读 `OrderService.create`，理解确认选座如何一次完成占座消费与建单；再读 `PaymentService`，看支付幂等和出票。
 6. 阅读 `TicketingService`，理解核销为何同时检查票状态和影院范围。
 7. 阅读 `CouponService.claim`，按“Redis Lua 预占 -> MySQL 扣库存 -> 插入领取记录 -> 失败补偿”复述领券链路。
-8. 阅读 `OrderService.lockForOrder` 与 `CouponService.release`，理解券的 `AVAILABLE/LOCKED/USED` 状态机和取消释放。
+8. 阅读 `OrderService.updateCoupon` 与 `CouponService.release`，理解待支付页选券、券的 `AVAILABLE/LOCKED/USED` 状态机和取消释放。
 9. 阅读 `ReviewService`，理解为何只有 `USED` 票能评价，以及唯一索引如何阻止一票多评。
 10. 阅读 `AdminService.createScreening`，按“影院范围 -> 影厅归属 -> 时间冲突 -> 座位快照”理解排片新增。
 11. 阅读 `CatalogService.assertOperatorHasCinema`，理解共享影片目录为什么仍要求运营账号绑定至少一家影院。
@@ -100,14 +100,14 @@ $seats = Invoke-RestMethod -Uri "$base/screenings/$($screenings[0].id)/seats"
 1. 匿名浏览 6 部影片、8 家影院和未来四天排片。
 2. 登录观众账号，选择两个相邻座位。
 3. 使用另一个浏览器或直接调接口抢同一座位，展示冲突提示。
-4. 创建订单并模拟支付。
+4. 确认选座生成订单，在待支付页选券并模拟支付。
 5. 展示票券与取票码。
 6. 切换影院运营账号，从待办或订单列表打开详情，整单核销；也可在核销页输入取票码。
 7. 再次核销，展示重复核销保护和影院范围校验。
 8. 展示运营端经营指标、场次排片、订单筛选和影院数据隔离；运营账号登录后只进入工作台，访问观众路由会回到 `/ops`。
-9. 演示运营账号只能访问被授权的影院。
-10. 在底部“优惠券”页抢券，个人页卡包确认到账；下一单选券，观察原价、券减、实付；取消订单后确认券回到卡包。
-11. 核销后在对应影片详情页的“影评”标签发布点评，再尝试同一票重复提交，确认返回冲突。
+9. 演示商家账号只绑定一家影院，访问其他影院会被服务层拒绝。
+10. 在底部“优惠券”页抢本城市影院的券，个人页卡包确认到账；待支付页选券，观察原价、券减、实付；取消订单后确认券回到卡包。
+11. 未核销订单申请退款，确认票券作废、座位恢复；再核销另一张票并在影片详情页发布点评，尝试同一票重复提交确认冲突。
 
 ## 7. 常见问题
 

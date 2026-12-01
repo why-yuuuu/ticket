@@ -41,4 +41,15 @@ public interface CouponClaimMapper extends BaseMapper<CouponClaim> {
             @Param("claimId") long claimId,
             @Param("userId") long userId,
             @Param("usedAt") java.time.LocalDateTime usedAt);
+
+    @Update("""
+            UPDATE coupon_claim
+               SET status = 'AVAILABLE', used_at = NULL
+             WHERE id = #{claimId}
+               AND user_id = #{userId}
+               AND status = 'USED'
+            """)
+    int restoreAfterRefund(
+            @Param("claimId") long claimId,
+            @Param("userId") long userId);
 }
