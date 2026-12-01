@@ -83,6 +83,7 @@
 - 简历与性能基准已提交并推送为 `a523620 docs: add performance-backed resume`；GitHub Actions 徽章返回 `CI - passing`。收尾时再次尝试 `git fetch` 遇到连接重置，但本地 `main`、`origin/main` 和已记录的上次推送均为 `a523620`，工作树干净。
 - 本轮新增 V14 `movie_favorite`，支持收藏幂等、个人收藏查询和取消；运营上传媒体走 `POST /admin/media/movies`，单测覆盖有效图片、伪造文件头和伪造 PNG 反例。
 - `scripts/verify-ui-interactions.mjs` 已在 390x844 下验证首页区域筛选、影院卡片定位、排序菜单、未登录收藏拉起登录、登录后收藏与个人收藏页、运营上传控件，页面级横向溢出为 0。
+- 本轮提交 `fb82cc4` 已推送 `main`，GitHub Actions 运行 `46577853419`（第 20 次）为 `success`；全量 33 个后端测试通过，前端生产构建通过，密钥扫描通过。
 - 本轮新增运营工作台深化：影片搜索/编辑/上下架、影厅新增/编辑与模板生成、未售票场次编辑、订单详情与整单核销、点评隐藏/恢复、区间票房与影厅上座率。
 - 新增 V12 修复历史“所有票已核销但订单仍待核销”的汇总状态，V13 增加影片类型、导演和主演字段。
 - 共享影片目录的新增、编辑和上下架增加影院映射校验；只有 `CINEMA_ADMIN` 角色但没有 `cinema_admin` 映射的账号返回 `403 CINEMA_SCOPE_DENIED`。
